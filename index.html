@@ -1,0 +1,1239 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Stock 0 · Almacén de consumibles e hilo en 3D</title>
+<!-- Subtarea 3a: medidas y distribución reales (fotos del 2026-12-02 y medidas del alumno: frente del cuarto 3,15 m, alto ≈2,5 m, puerta 0,88 m). Las marcadas ❓ son estimadas: fondo del cuarto 3,55 m y ancho del almacén ≈4,7 m.
+     Subtarea 3b: montaje por orden (obra → estantería grande → estantería pequeña, balda a balda). Sin el cartel de la puerta.
+     Subtarea 3c: recorrido de una salida de ejemplo (caja de discos de corte: balda → puerta → tablet → hoja → Odoo → cubeta de fuera).
+     Cierre: al bajar del mínimo, la cinta se enciende y sale el aviso a Compras; última escena con el «antes y después» (cifras pendientes de medir).
+     Hilo (2026-12-03): almacén del hilo y el arco-aire al otro lado de la puerta gris, con la lona (COGER delante, reserva detrás), una salida y un relleno.
+     Apuntar el hilo (2026-12-03): la caja de hilo sale de COGER por la puerta gris y se apunta en la misma tablet del Stock 0 (Hilo → consumible → cantidad). -->
+
+
+<style>
+:root{
+  --bg:#e9e7e1; --ground:#dcd9d1; --ink:#1a2027; --ink2:#56616c; --line:rgba(26,32,39,.12);
+  --panel:rgba(255,255,255,.86); --accent:#1f57b5; --accent-ink:#ffffff; --hover:rgba(31,87,181,.10); --focus:#e8772e;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#14181d; --ground:#1d2228; --ink:#eef1f4; --ink2:#a6b0bb; --line:rgba(255,255,255,.14);
+         --panel:rgba(22,27,33,.86); --accent:#6ea2ff; --accent-ink:#0b1424; --hover:rgba(110,162,255,.14); }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+#c{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100%;touch-action:pan-y;outline:none}
+.card{background:var(--panel);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:12px}
+header{position:fixed;z-index:2;top:16px;left:16px;max-width:min(360px,calc(100% - 32px));padding:16px 20px}
+/* Historia: cada sección es un tramo del scroll; su alto (--len, en pantallas) marca lo que dura la escena */
+#story{position:relative;z-index:1;pointer-events:none}
+.step{position:relative;height:calc(var(--len)*100vh)}
+.note{position:absolute;right:24px;top:calc(var(--at)*100vh + 50vh);transform:translateY(-50%);width:320px;padding:16px 20px;pointer-events:auto}
+.note h2{margin:0;font-size:18px;line-height:24px;font-weight:700;letter-spacing:-.005em}
+.note p:not(.eyebrow){margin:8px 0 0;font-size:14px;line-height:20px;color:var(--ink2)}
+/* Flujo del apunte: se enciende paso a paso con el scroll (data-k = pasos encendidos) */
+.flow{display:flex;align-items:center;gap:4px;list-style:none;padding:0;margin:12px 0 0}
+.flow li{flex:1 1 0;padding:8px 4px;border-radius:8px;border:1px solid var(--line);font-size:13px;line-height:16px;font-weight:600;text-align:center;color:var(--ink2);transition:background-color .2s,color .2s}
+.flow li.arrow{flex:0 0 auto;border:0;padding:0;font-weight:400}
+.flow[data-k="1"] li:nth-child(1), .flow[data-k="2"] li:nth-child(-n+3):not(.arrow), .flow[data-k="3"] li:not(.arrow){background:var(--accent);color:var(--accent-ink);border-color:transparent}
+/* Indicador del stock de la escena del mínimo (data-k: 0 sobre el mínimo · 1 bajo el mínimo · 2 aviso enviado) */
+.gauge{margin:12px 0 0}
+.gauge .bar{position:relative;height:16px;border-radius:8px;background:var(--line)}
+.gauge .fill{position:absolute;left:0;top:0;bottom:0;width:40%;border-radius:8px;background:var(--accent);transition:width .3s,background-color .3s}
+.gauge .min{position:absolute;left:40%;top:-4px;bottom:-4px;width:2px;border-radius:1px;background:#d4382a}
+.gauge .scale{display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:13px;line-height:16px;color:var(--ink2)}
+.gauge .v1{display:none}
+.gauge:not([data-k="0"]) .fill{width:20%;background:#d4382a}
+.gauge:not([data-k="0"]) .v0{display:none} .gauge:not([data-k="0"]) .v1{display:inline;color:#d4382a;font-weight:600}
+.alert{display:inline-flex;align-items:center;gap:8px;margin-top:12px;padding:8px 12px;border-radius:8px;border:1px solid var(--line);font-size:13px;line-height:16px;font-weight:600;color:var(--ink2);transition:background-color .2s,color .2s}
+.gauge[data-k="2"] .alert{background:#d4382a;color:#fff;border-color:transparent}
+/* Tabla del antes y después */
+.note.wide{width:400px}
+.ba{width:100%;border-collapse:collapse;margin:12px 0 0;font-size:13px;line-height:16px}
+.ba th,.ba td{padding:8px 4px;text-align:left;vertical-align:top;border-top:1px solid var(--line)}
+.ba thead th{border-top:0;padding-top:0;font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+.ba tbody th{width:36%;font-weight:600;color:var(--ink)}
+.ba td{color:var(--ink2)}
+.ba .pend{font-style:italic;opacity:.7}
+/* Leyenda de las zonas del hilo y pasos numerados */
+.legend,.how{list-style:none;padding:0;margin:12px 0 0;display:grid;gap:8px;font-size:13px;line-height:16px}
+.legend li,.how li{display:flex;align-items:center;gap:8px;color:var(--ink2)}
+.sw{flex:0 0 16px;height:16px;border-radius:4px} .sw.ok{background:#2c9a58} .sw.res{background:#d4382a}
+.how li{color:var(--ink);font-weight:600}
+.how b{flex:0 0 24px;height:24px;border-radius:12px;display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);font-size:12px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.eyebrow{margin:0 0 4px;font-size:12px;line-height:16px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink2)}
+h1{margin:0;font-size:24px;line-height:32px;font-weight:700;letter-spacing:-.01em}
+header p{margin:8px 0 0;font-size:14px;line-height:20px;color:var(--ink2)}
+nav{position:fixed;z-index:2;left:50%;bottom:16px;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:8px;max-width:calc(100% - 32px)}
+nav button{font-family:inherit;font-size:14px;line-height:20px;font-weight:600;padding:8px 16px;border-radius:8px;border:1px solid transparent;
+  background:transparent;color:var(--ink);cursor:pointer;transition:background-color .15s,color .15s}
+nav button:hover{background:var(--hover)}
+nav button:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+nav button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+nav button:disabled{opacity:.4;cursor:not-allowed}
+nav button:disabled:not([aria-pressed="true"]){background:transparent}
+#msg{position:fixed;inset:0;z-index:3;display:grid;place-items:center;font-size:16px;line-height:24px;color:var(--ink2);pointer-events:none;padding:24px;text-align:center}
+#msg.err{color:#b3261e;pointer-events:auto}
+@media (max-width:600px){
+  header{top:8px;left:8px;padding:12px 16px} h1{font-size:20px;line-height:28px} header p{display:none}
+  nav{bottom:8px;left:8px;right:8px;transform:none;max-width:none;padding:4px;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none} nav button{flex:0 0 auto;padding:8px 12px;font-size:13px}
+  .note, .note.wide{left:8px;right:8px;width:auto;top:calc(var(--at)*100vh + 64vh);padding:12px 16px}
+  .note.wide{top:calc(var(--at)*100vh + 48vh)}            /* la tabla es alta: más arriba para no tapar los botones */
+}
+@media (prefers-reduced-motion:reduce){ nav button, .flow li, .gauge .fill, .alert{transition:none} }
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" aria-label="Modelo 3D del almacén de consumibles Stock 0"></canvas>
+<header class="card">
+  <p class="eyebrow">Stock 0 · borrador 4</p>
+  <h1>El almacén de consumibles</h1>
+  <p>Modelo a escala del almacén, del cuarto de madera y del almacén del hilo. Baja para ver cómo funciona; arrastra de lado para girar.</p>
+</header>
+<main id="story">
+  <section class="step" data-view="general" style="--len:1">
+    <article class="card note" style="--at:.1"><p class="eyebrow">1 · El almacén</p><h2>Un almacén vacío</h2>
+      <p>En la esquina de la persiana, junto a la puerta gris, se va a levantar el cuarto de los consumibles. Baja para verlo.</p></article>
+  </section>
+  <section class="step" data-view="obra" style="--len:3">
+    <article class="card note" style="--at:.5"><p class="eyebrow">2 · La obra</p><h2>Se levanta la estructura</h2>
+      <p>Montantes de madera cada 60 cm, apoyados en las paredes del almacén. Quedan por dentro del cuarto.</p></article>
+    <article class="card note" style="--at:1.4"><p class="eyebrow">2 · La obra</p><h2>Se cierra el cuarto</h2>
+      <p>Tablero blanco por fuera, hasta el techo (≈2,5 m). El frente mide 3,15 m; el fondo, unos 3,55 m (estimado).</p></article>
+    <article class="card note" style="--at:2.1"><p class="eyebrow">2 · La obra</p><h2>Marco, puerta y tablet</h2>
+      <p>Puerta de 0,88 m con marco negro. A su izquierda, la tablet en su marco negro.</p></article>
+  </section>
+  <section class="step" data-view="montaje" style="--len:2">
+    <article class="card note" style="--at:.15"><p class="eyebrow">3 · El montaje</p><h2>La estantería grande</h2>
+      <p>Sin techo, se ve desde arriba: primero los montantes azules, los largueros naranjas y las 4 baldas.</p></article>
+    <article class="card note" style="--at:.95"><p class="eyebrow">3 · El montaje</p><h2>Se llena balda a balda</h2>
+      <p>De abajo arriba: EPIs y guantes, los cajones de MIG y TIG y los discos. La de arriba queda libre.</p></article>
+  </section>
+  <section class="step" data-view="montaje2" data-nav="montaje" style="--len:2">
+    <article class="card note" style="--at:.15"><p class="eyebrow">3 · El montaje</p><h2>La estantería pequeña</h2>
+      <p>Enfrente, 3 baldas: cepillos abajo, abanicos en la caja amarilla y fresas arriba.</p></article>
+  </section>
+  <section class="step" data-view="puerta" data-stop=".55" style="--len:1.2">
+    <article class="card note" style="--at:.2"><p class="eyebrow">4 · La puerta</p><h2>Se abre el cuarto</h2>
+      <p>La puerta abre hacia fuera y queda delante de la tablet. Todo lo que sale del cuarto se apunta.</p></article>
+  </section>
+  <section class="step" data-view="dentro" style="--len:1.6">
+    <article class="card note" style="--at:.1"><p class="eyebrow">5 · Dentro</p><h2>Dos estanterías por familias</h2>
+      <p>A la izquierda, la grande (4 baldas): abajo EPIs, luego los cajones de MIG y TIG y, en la tercera, los discos. A la derecha (3 baldas): fresas, abanicos y cepillos.</p></article>
+    <article class="card note" style="--at:.8"><p class="eyebrow">5 · Una salida</p><h2>Se coge una caja de discos</h2>
+      <p>Ejemplo: una caja de discos de corte de la tercera balda. Antes de usarla, se apunta en la tablet.</p></article>
+  </section>
+  <section class="step" data-view="tablet" style="--len:2.2">
+    <article class="card note" style="--at:.15"><p class="eyebrow">6 · La tablet</p><h2>Apuntar la salida</h2>
+      <p>Al salir, a la izquierda de la puerta: familia → grupo → consumible → cantidad → Apuntar.</p></article>
+    <article class="card note" style="--at:1.15"><p class="eyebrow">6 · La tablet</p><h2>De la tablet a Odoo</h2>
+      <p>El apunte llega solo a la hoja de cálculo. Con la hoja se actualiza el stock en Odoo.</p>
+      <ol class="flow" id="flow" data-k="0" aria-label="Camino del apunte"><li>Tablet</li><li class="arrow" aria-hidden="true">→</li><li>Hoja de cálculo</li><li class="arrow" aria-hidden="true">→</li><li>Odoo</li></ol></article>
+  </section>
+  <section class="step" data-view="fuera" style="--len:1.6"><!-- 1 pantalla para los discos y la caja; la cámara se va en las últimas 0,6 -->
+    <article class="card note" style="--at:.1"><p class="eyebrow">7 · Fuera</p><h2>La estantería pequeña de los discos</h2>
+      <p>Bajo la ventana. La caja de discos que sale del cuarto se apunta y sus discos van a las cubetas. Siempre ordenada y llena.</p></article>
+  </section>
+  <section class="step" data-view="minimo" data-stop=".6" style="--len:1.6">
+    <article class="card note" style="--at:.45"><p class="eyebrow">8 · El mínimo</p><h2>La cinta roja avisa</h2>
+      <p>Con esta salida, las cajas de discos de corte bajan del mínimo que marca la cinta roja. Con el apunte en Odoo, su regla de mínimo y máximo avisa a Compras para pedir hasta el máximo.</p>
+      <div class="gauge" id="gauge" data-k="0">
+        <div class="bar" role="img" aria-label="Stock de cajas de discos de corte frente al mínimo (ejemplo)"><span class="fill"></span><span class="min"></span></div>
+        <div class="scale"><span><span class="v0">Quedan 2 cajas</span><span class="v1">Queda 1 caja: bajo el mínimo</span></span><span>Mínimo: 2 (ejemplo)</span></div>
+        <span class="alert" aria-hidden="true">✉ Aviso a Compras</span>
+      </div></article>
+  </section>
+  <section class="step" data-view="hilo" style="--len:1.4">
+    <article class="card note" style="--at:.3"><p class="eyebrow">9 · Hilo y arco-aire</p><h2>El almacén del hilo</h2>
+      <p>Al otro lado de la puerta gris. Se entra desde el taller o desde el almacén del Stock 0. Aquí están el hilo (Aristorod, Autrod y Tubrod), los Purus y los electrodos de arco-aire.</p></article>
+  </section>
+  <section class="step" data-view="lona" data-stop=".5" style="--len:1.4">
+    <article class="card note" style="--at:.6"><p class="eyebrow">10 · La lona</p><h2>Una lona lo divide en dos</h2>
+      <p>Delante, junto a la puerta del taller, la estantería COGER. Detrás de la lona, la reserva. El cartel lo dice: no tocar nada de detrás.</p>
+      <ul class="legend"><li><span class="sw ok" aria-hidden="true"></span>Para coger: todos, también las subcontratas</li>
+        <li><span class="sw res" aria-hidden="true"></span>Reserva: solo Weldlab</li></ul></article>
+  </section>
+  <section class="step" data-view="reserva" data-nav="lona" style="--len:1.6">
+    <article class="card note" style="--at:.3"><p class="eyebrow">10 · Detrás de la lona</p><h2>La reserva</h2>
+      <p>Contra la pared del fondo: Aristorod arriba, Tubrod 15.09 y Autrod en medio y Tubrod 15.14 abajo. En L, pegada a la lona: arco-aire arriba y Purus en medio y abajo.</p></article>
+  </section>
+  <section class="step" data-view="coger" style="--len:2">
+    <article class="card note" style="--at:.2"><p class="eyebrow">11 · Coger</p><h2>Se coge de COGER</h2>
+      <p>Tiene un poco de todo: Aristorod y arco-aire arriba, Purus y Autrod en medio, Tubrod 15.14 y 15.09 abajo. Ejemplo: una caja de Tubrod 15.14 de abajo.</p></article>
+  </section>
+  <section class="step" data-view="apuntar" data-nav="coger" style="--len:2">
+    <article class="card note" style="--at:.2"><p class="eyebrow">11 · Apuntar</p><h2>El hilo también se apunta</h2>
+      <p>Sale por la puerta gris y se apunta en la misma tablet del Stock 0: Hilo → consumible → cantidad → Apuntar. Lo mismo con el arco-aire.</p></article>
+  </section>
+  <section class="step" data-view="reponer" data-nav="coger" style="--len:2">
+    <article class="card note" style="--at:.5"><p class="eyebrow">12 · Reponer</p><h2>Weldlab rellena desde la reserva</h2>
+      <p>Cuando se vacía un hueco de COGER, Weldlab lo rellena con lo de detrás de la lona, como en el Stock 0. Rellenar no se apunta: el material sigue en el almacén.</p>
+      <ol class="how"><li><b>1</b>Se coge de COGER</li><li><b>2</b>Se apunta en la tablet</li><li><b>3</b>Weldlab rellena desde la reserva</li></ol></article>
+  </section>
+  <section class="step" data-view="cierre" data-stop=".5" style="--len:1.5"><!-- la última escena solo se recorre hasta len − 1 (el scroll acaba ahí); la nota queda en el centro -->
+    <article class="card note wide" style="--at:.5"><p class="eyebrow">13 · Antes y después</p><h2>Lo que cambia con Stock 0</h2>
+      <table class="ba">
+        <thead><tr><th scope="col"><span class="sr">Tema</span></th><th scope="col">Antes</th><th scope="col">Con Stock 0</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Pedidos a Compras</th><td>Por el chat del taller</td><td>Aviso al bajar del mínimo</td></tr>
+          <tr><th scope="row">Stock en Odoo</th><td>No coincide con el real</td><td>Al día con las salidas apuntadas</td></tr>
+          <tr><th scope="row">Roturas de stock al mes</th><td class="pend">(pendiente)</td><td class="pend">(pendiente)</td></tr>
+          <tr><th scope="row">Pedidos urgentes al mes</th><td class="pend">(pendiente)</td><td class="pend">(pendiente)</td></tr>
+          <tr><th scope="row">Tiempo buscando material</th><td class="pend">(pendiente)</td><td class="pend">(pendiente)</td></tr>
+        </tbody>
+      </table>
+      <p>Las cifras se medirán en los próximos meses.</p></article>
+  </section>
+</main>
+<nav class="card" aria-label="Escenas">
+  <button type="button" data-view="general" aria-pressed="true" disabled>Vista general</button>
+  <button type="button" data-view="obra" aria-pressed="false" disabled>La obra</button>
+  <button type="button" data-view="montaje" aria-pressed="false" disabled>Estanterías</button>
+  <button type="button" data-view="puerta" aria-pressed="false" disabled>Puerta del cuarto</button>
+  <button type="button" data-view="dentro" aria-pressed="false" disabled>Dentro</button>
+  <button type="button" data-view="tablet" aria-pressed="false" disabled>Tablet</button>
+  <button type="button" data-view="fuera" aria-pressed="false" disabled>Discos de fuera</button>
+  <button type="button" data-view="minimo" aria-pressed="false" disabled>El mínimo</button>
+  <button type="button" data-view="hilo" aria-pressed="false" disabled>Hilo</button>
+  <button type="button" data-view="lona" aria-pressed="false" disabled>La lona</button>
+  <button type="button" data-view="coger" aria-pressed="false" disabled>Coger y reponer</button>
+  <button type="button" data-view="cierre" aria-pressed="false" disabled>Antes y después</button>
+</nav>
+<div id="msg">Cargando el modelo…</div>
+
+<script>
+/* Si el módulo 3D no llega a arrancar (sin internet o sin WebGL), se avisa en vez de dejar la página vacía */
+setTimeout(function(){ if(!window.__stock3d){ var m=document.getElementById("msg"); m.className="err";
+  m.textContent="No se ha podido cargar el visor 3D. Comprueba la conexión y recarga la página, o prueba con otro navegador."; } },12000);
+</script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const canvas = document.getElementById("c");
+const msg = document.getElementById("msg");
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const dark = matchMedia("(prefers-color-scheme: dark)");
+
+/* ---------- Renderizador ---------- */
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias:true, powerPreference:"high-performance" }); }
+catch(e){ msg.className="err"; msg.textContent="Este navegador no puede mostrar 3D (WebGL desactivado)."; throw e; }
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));          // tope de nitidez: fluido sin tarjeta gráfica dedicada
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;   // ambiente de estudio para los reflejos
+scene.environmentIntensity = 0.28;
+pmrem.dispose();
+
+const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 80);
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = !reduce; controls.dampingFactor = 0.09;
+controls.minDistance = 0.4; controls.maxDistance = 22; controls.maxPolarAngle = Math.PI/2 - 0.02;
+
+/* ---------- Coordenadas: x = a lo largo del almacén (m), d = fondo (m), y = altura. En Three.js z = -d ---------- */
+const AX = 6.85, AD = 4.7, AH = 2.5, WT = 0.12;           // almacén interior: 6,85 × 4,7 (❓) × 2,5 m
+const RX0 = 0.0, RX1 = 3.55, RD1 = 3.15, RH = 2.48;        // cuarto de madera: frente 3,15 m (medido), fondo 3,55 m (❓), hasta el techo
+const DOOR = { d0:1.20, d1:2.08, h:2.03 };                 // puerta del cuarto: 0,88 m (medida), a 1,2 m de la esquina izquierda
+const TAB = { d:0.78, y:1.42 };                            // tablet en la pared, a la izquierda de la puerta (≈1,4 m de alto)
+const HILO_DOOR = [RX1+0.30, RX1+1.20];                    // puerta gris oscura en la pared de la izquierda, junto al cuarto
+
+/* ---------- Utilidades ---------- */
+function rng(seed){ return function(){ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed);
+  t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; }; }
+const rand = rng(20261202);
+const UB = new THREE.BoxGeometry(1,1,1);
+const UC = new THREE.CylinderGeometry(1,1,1,28);
+const UP = new THREE.PlaneGeometry(1,1);
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _e = new THREE.Euler();
+
+/* Montaje animado de dentro: lo que se crea con una fase activa (PH) entra pieza a pieza, en el orden en que se creó,
+   dentro del tramo a–b de su pista (L = estantería grande, R = pequeña). MODE: grow = crece desde abajo · drop = baja · pop = aparece */
+let PH = null, MODE = "drop", SEQ = 0;
+const PHASES = [];
+function phase(track, a, b){ PH = { track, a, b, items:[] }; PHASES.push(PH); MODE = "drop"; }
+
+/* Lote de piezas repetidas: muchas copias con un solo encargo a la tarjeta gráfica (instancing) */
+class Batch {
+  constructor(geo){ this.geo = geo; this.byMat = new Map(); }
+  add(mat, cx, cy, d, sx, sy, sz, rx=0, ry=0, rz=0, color=null, order="XYZ"){
+    _p.set(cx, cy, -d); _s.set(sx, sy, sz); _q.setFromEuler(_e.set(rx, ry, rz, order));
+    if(!this.byMat.has(mat)) this.byMat.set(mat, []);
+    let an = null;
+    if(PH){ an = { seq:SEQ++, mode:MODE, p:_p.clone(), q:_q.clone(), s:_s.clone() }; PH.items.push(an); }
+    this.byMat.get(mat).push([_m.compose(_p,_q,_s).clone(), color, an]);
+  }
+  build(parent, cast=true){
+    for(const [mat, items] of this.byMat){
+      const im = new THREE.InstancedMesh(this.geo, mat, items.length);
+      const anyColor = items.some(i=>i[1]);
+      items.forEach(([mx,c,an],i)=>{ im.setMatrixAt(i,mx); if(anyColor) im.setColorAt(i, c || WHITE); if(an){ an.im = im; an.i = i; } });
+      im.castShadow = cast && !mat.transparent; im.receiveShadow = true;
+      if(items.some(i=>i[2])){ im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.frustumCulled = false; }
+      else im.computeBoundingSphere();
+      parent.add(im);
+    }
+  }
+}
+const WHITE = new THREE.Color(1,1,1);
+function makeGroup(name){ const g = new THREE.Group(); g.name = name; g.box = new Batch(UB); g.cyl = new Batch(UC); scene.add(g); return g; }
+/* box por esquinas: x0..x1, d0..d1, desde y0 con alto h */
+function B(g, mat, x0, x1, d0, d1, y0, h, color){ g.box.add(mat,(x0+x1)/2,y0+h/2,(d0+d1)/2,Math.abs(x1-x0),h,Math.abs(d1-d0),0,0,0,color); }
+/* cilindro por centro */
+function C(g, mat, x, y, d, r, h, rx=0, ry=0, rz=0, color){ g.cyl.add(mat,x,y,d,r,h,r,rx,ry,rz,color); }
+function mesh(geo, mat, parent, x, y, d, sx=1, sy=1, sz=1, ry=0){
+  const m = new THREE.Mesh(geo, mat); m.position.set(x,y,-d); m.scale.set(sx,sy,sz); m.rotation.y = ry;
+  m.castShadow = !mat.transparent && geo!==UP; m.receiveShadow = true; parent.add(m);
+  if(PH) PH.items.push({ seq:SEQ++, obj:m, s:m.scale.clone() });          // etiquetas: aparecen con su balda
+  return m; }
+
+/* ---------- Texturas dibujadas (sin imágenes externas) ---------- */
+function canvasTex(w, h, draw, repeat){
+  const c = document.createElement("canvas"); c.width=w; c.height=h; const x = c.getContext("2d"); draw(x,w,h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+  if(repeat){ t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat[0], repeat[1]); }
+  return t;
+}
+function noise(x, w, h, n, alpha){ for(let i=0;i<n;i++){ const v = rand()*255|0; x.fillStyle=`rgba(${v},${v},${v},${alpha})`; x.fillRect(rand()*w, rand()*h, 1+rand()*2, 1+rand()*2); } }
+const FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+function fitText(x, text, maxW, size, weight=700){ let s=size; do { x.font=`${weight} ${s}px ${FONT}`; s-=2; } while(x.measureText(text).width>maxW && s>10); }
+/* Pantallas de la tablet (se dibujan en tabletTexture, más abajo) */
+const FAM7 = ["Discos","Fresas y cepillos","MIG / MAG","TIG","Arco aire","Hilo","EPIs"];
+const SCR_DISCOS = [
+  { paso:"Paso 1 de 4 · Elige la familia", items:["Discos","Fresas y cepillos","MIG","TIG","EPIs"], sel:-1 },
+  { paso:"Paso 1 de 4 · Elige la familia", items:["Discos","Fresas y cepillos","MIG","TIG","EPIs"], sel:0 },
+  { paso:"Paso 2 de 4 · Elige el grupo", items:["Corte","Desbaste","Fibra","Láminas"], sel:0 },
+  { paso:"Paso 3 de 4 · Elige el consumible", items:["Caja de discos de corte"], sel:0 },
+  { paso:"Paso 4 de 4 · ¿Cuántas?", qty:"caja" },
+  { done:"1 × Caja de discos de corte" }];
+const SCR_HILO = [
+  { paso:"Paso 1 de 3 · Elige la familia", items:FAM7, sel:-1, bh:124 },
+  { paso:"Paso 1 de 3 · Elige la familia", items:FAM7, sel:5, bh:124 },
+  { paso:"Paso 2 de 3 · Elige el consumible", items:["Aristorod 69 Ø1,2","Purus 42 CF 1,2","Tubrod 15.14 1,2","Tubrod 15.09"], sel:2 },
+  { paso:"Paso 3 de 3 · ¿Cuántas?", qty:"bobina" },
+  { done:"1 × Hilo Tubrod 15.14 (bobina)" }];
+
+const tex = {
+  floor: canvasTex(256, 256, (x,w,h)=>{ x.fillStyle="#b7babb"; x.fillRect(0,0,w,h); noise(x,w,h,2600,.05);
+    x.fillStyle="#878b8e"; x.fillRect(0,0,w,4); x.fillRect(0,0,4,h); }, [AX/0.6, AD/0.6]),
+  ceiling: canvasTex(256, 256, (x,w,h)=>{ x.fillStyle="#f3f2ee"; x.fillRect(0,0,w,h); noise(x,w,h,1500,.04);
+    x.fillStyle="#c9c7c1"; x.fillRect(0,0,w,4); x.fillRect(0,0,4,h); }, [AX/0.6, AD/0.6]),
+  chip: canvasTex(512, 512, (x,w,h)=>{ x.fillStyle="#cfb48c"; x.fillRect(0,0,w,h);
+    for(let i=0;i<14000;i++){ const v=140+rand()*90|0; x.fillStyle=`rgba(${v},${v*0.8|0},${v*0.55|0},.35)`; x.fillRect(rand()*w,rand()*h,1+rand()*2.5,1+rand()*1.5); } }, [8,2]),
+  shutter: canvasTex(64, 256, (x,w,h)=>{ x.fillStyle="#a3a7aa"; x.fillRect(0,0,w,h);
+    for(let i=0;i<8;i++){ x.fillStyle="rgba(0,0,0,.22)"; x.fillRect(0,i*32+28,w,4); x.fillStyle="rgba(255,255,255,.18)"; x.fillRect(0,i*32,w,3); } }, [1, 4]),
+  wood: canvasTex(64, 256, (x,w,h)=>{ x.fillStyle="#d2ad78"; x.fillRect(0,0,w,h);
+    for(let i=0;i<40;i++){ x.strokeStyle=`rgba(140,95,50,${.08+rand()*.12})`; x.lineWidth=1+rand()*2; const px=rand()*w;
+      x.beginPath(); x.moveTo(px,0); x.bezierCurveTo(px+rand()*8-4,h*.3,px+rand()*8-4,h*.7,px+rand()*6-3,h); x.stroke(); } }),
+};
+
+/* Etiqueta: blanca con letra negra, como las de las baldas */
+const labelCache = new Map();
+function labelMat(text, opt={}){
+  const key = text+JSON.stringify(opt);
+  if(labelCache.has(key)) return labelCache.get(key);
+  const W = opt.w||512, H = opt.h||128;
+  const t = canvasTex(W, H, (x)=>{
+    x.fillStyle = opt.bg||"#fbfbf8"; x.fillRect(0,0,W,H);
+    if(opt.border!==false){ x.strokeStyle="rgba(0,0,0,.25)"; x.lineWidth=4; x.strokeRect(2,2,W-4,H-4); }
+    x.fillStyle = opt.fg||"#15181c"; x.textAlign="center"; x.textBaseline="middle";
+    const lines = text.split("|"), lh = H/(lines.length+0.4);
+    lines.forEach((ln,i)=>{ fitText(x, ln, W*0.88, opt.size||lh*0.62); x.fillText(ln, W/2, H/2+(i-(lines.length-1)/2)*lh+2); });
+  });
+  const m = new THREE.MeshStandardMaterial({ map:t, roughness:.75 });
+  labelCache.set(key, m); return m;
+}
+/* Cinta MIN/MAX: rojo = mínimo, verde = máximo */
+const tapeMat = new THREE.MeshStandardMaterial({ roughness:.6, map: canvasTex(256,64,(x,w,h)=>{
+  x.fillStyle="#d4382a"; x.fillRect(0,0,w/2,h); x.fillStyle="#2c9a58"; x.fillRect(w/2,0,w/2,h);
+  x.fillStyle="#fff"; x.textAlign="center"; x.textBaseline="middle"; x.font=`800 36px ${FONT}`;
+  x.fillText("MIN",w/4,h/2+2); x.fillText("MAX",w*3/4,h/2+2); }) });
+
+/* ---------- Materiales (PBR: reaccionan a la luz como los reales) ---------- */
+const S = (o)=>new THREE.MeshStandardMaterial(o);
+const mat = {
+  wall:   S({ color:"#f2f1ec", roughness:.92 }),
+  cap:    S({ color:"#6b7178", roughness:.8 }),
+  floor:  S({ map:tex.floor, roughness:.55, metalness:0 }),
+  ceil:   S({ map:tex.ceiling, roughness:.95, side:THREE.FrontSide }),
+  led:    new THREE.MeshBasicMaterial({ color:"#fff4e2", toneMapped:false }),
+  ground: new THREE.ShadowMaterial({ opacity:.16 }),
+  stud:   S({ map:tex.wood, color:"#ffffff", roughness:.8 }),
+  board:  S({ color:"#f4f2ec", roughness:.85 }),
+  black:  S({ color:"#1c1d20", roughness:.45, metalness:.3 }),
+  doorW:  S({ color:"#f1f0ec", roughness:.6 }),
+  doorG:  S({ color:"#545b63", roughness:.5, metalness:.35 }),
+  doorD:  S({ color:"#373c43", roughness:.5, metalness:.25 }),
+  shutter:S({ map:tex.shutter, roughness:.5, metalness:.45 }),
+  yellow: S({ color:"#f0cf2e", roughness:.7 }),
+  steel:  S({ color:"#a9afb5", roughness:.35, metalness:.85 }),
+  alu:    S({ color:"#c9ced3", roughness:.3, metalness:.8 }),
+  glass:  S({ color:"#bcd3e2", roughness:.05, metalness:0, transparent:true, opacity:.28, depthWrite:false }),
+  upright:S({ color:"#1f57b5", roughness:.45, metalness:.35 }),
+  beam:   S({ color:"#e2681f", roughness:.45, metalness:.35 }),
+  chip:   S({ map:tex.chip, roughness:.9 }),
+  red:    S({ color:"#c3242b", roughness:.45 }),
+  lid:    S({ color:"#e6eef3", roughness:.1, transparent:true, opacity:.3, depthWrite:false }),
+  carton: S({ color:"#b88a55", roughness:.85 }),
+  bag:    S({ color:"#e9e6de", roughness:.7 }),
+  disc:   S({ color:"#34383e", roughness:.75, metalness:.1 }),
+  discB:  S({ color:"#2b4f8c", roughness:.6 }),
+  fibre:  S({ color:"#7a4a2a", roughness:.9 }),
+  flap:   S({ color:"#a0663a", roughness:.85 }),
+  paper:  S({ color:"#e9e3d4", roughness:.8 }),
+  copper: S({ color:"#c27a4a", roughness:.35, metalness:.9 }),
+  brass:  S({ color:"#c9a650", roughness:.35, metalness:.9 }),
+  pink:   S({ color:"#e7a0a8", roughness:.6 }),
+  tung:   S({ color:"#8d9399", roughness:.3, metalness:.9 }),
+  bin:    S({ color:"#1c74c9", roughness:.5 }),
+  tray:   S({ color:"#5c636b", roughness:.6 }),
+  vest:   S({ color:"#d6ef3a", roughness:.7 }),
+  glove:  S({ color:"#b99a6d", roughness:.9 }),
+  fireR:  S({ color:"#c51f1f", roughness:.35, metalness:.2 }),
+  plastic:S({ color:"#2a2e33", roughness:.5 }),
+};
+/* Los colores de la escena cambian un poco en modo oscuro (solo fondo y suelo exterior) */
+function applyTheme(){ const cs = getComputedStyle(document.documentElement);
+  scene.background = new THREE.Color(cs.getPropertyValue("--bg").trim());
+  mat.ground.opacity = dark.matches ? .35 : .16; requestRender(); }
+
+/* ---------- Grupos (cada escena del scroll moverá uno) ---------- */
+const G = { shell:makeGroup("almacen"), obra:makeGroup("obra"), dentro:makeGroup("dentro"), fuera:makeGroup("fuera") };
+const walls = [];   // paredes del almacén que se ocultan si tapan la vista
+
+/* ===================================================================
+   1. ALMACÉN: suelo, techo con 4 paneles LED, paredes, puertas y ventana
+   =================================================================== */
+mesh(UP, mat.ground, scene, AX/2, -0.002, AD/2, 40, 40).rotation.x = -Math.PI/2;
+mesh(UP, mat.floor, G.shell, AX/2, 0, AD/2, AX, AD).rotation.x = -Math.PI/2;
+{ const c = mesh(UP, mat.ceil, G.shell, AX/2, AH, AD/2, AX, AD); c.rotation.x = Math.PI/2; c.castShadow = false; c.name="techo"; }
+const LEDS = [[1.75,1.6],[1.9,3.95],[5.1,1.1],[5.1,3.4]];   // uno dentro del cuarto, uno en el hueco de la derecha y dos en la zona de paso
+LEDS.forEach(([x,d])=>{ const l = mesh(UP, mat.led, G.shell, x, AH-0.004, d, 0.58, 0.58); l.rotation.x = Math.PI/2; l.castShadow=false; });
+
+/* Pared con huecos. along = 'x' (pared paralela a x) o 'd'. ops = [{a,b,y0,y1}] huecos */
+function wall(along, f0, f1, l0, l1, H, ops, m, parent){
+  const add = (a,b,y0,y1)=>{ if(b-a<1e-3 || y1-y0<1e-3) return;
+    if(along==="x") mesh(UB, m, parent, (a+b)/2, (y0+y1)/2, (f0+f1)/2, b-a, y1-y0, f1-f0);
+    else            mesh(UB, m, parent, (f0+f1)/2, (y0+y1)/2, (a+b)/2, f1-f0, y1-y0, b-a);
+    if(y1===H){ if(along==="x") mesh(UB, mat.cap, parent, (a+b)/2, H+0.004, (f0+f1)/2, b-a, 0.008, f1-f0);   // remate del corte
+                else            mesh(UB, mat.cap, parent, (f0+f1)/2, H+0.004, (a+b)/2, f1-f0, 0.008, b-a); } };
+  let cur = l0; [...ops].sort((p,q)=>p.a-q.a).forEach(o=>{ add(cur,o.a,0,H); add(o.a,o.b,0,o.y0); add(o.a,o.b,o.y1,H); cur=o.b; }); add(cur,l1,0,H);
+}
+function wallGroup(name, nx, nz, cx, cz){ const g = new THREE.Group(); g.name=name; g.userData = { n:new THREE.Vector3(nx,0,nz), c:new THREE.Vector3(cx,1.3,cz) };
+  G.shell.add(g); walls.push(g); return g; }
+
+/* Pared de la persiana (x=0, al fondo del cuarto) y pared de la puerta gris (d=0, a la izquierda del cuarto) */
+const wO = wallGroup("oeste", -1,0, -WT/2,-AD/2);
+wall("d", -WT, 0, -WT, AD+WT, AH, [], mat.wall, wO);
+/* Persiana gris en la mitad de arriba (debajo, pared blanca), con su guía; sigue por detrás del cuarto */
+mesh(UP, mat.shutter, wO, 0.004, 1.78, AD/2, AD-0.6, 1.1, 1, Math.PI/2).castShadow = false;
+mesh(UB, mat.cap, wO, 0.02, 1.215, AD/2, 0.04, 0.03, AD-0.6);
+const wS = wallGroup("sur", 0,1, AX/2, WT/2);
+/* Pared compartida con el almacén del hilo: se ve desde los dos lados, salvo cuando se mira el hilo desde arriba por el lado del almacén */
+let hiloTop = false;
+wS.userData.test = cam => !(hiloTop && cam.y > AH+0.2 && cam.z < -0.06);
+wall("x", -WT, 0, 0, AX, AH, [{a:HILO_DOOR[0],b:HILO_DOOR[1],y0:0,y1:2.05}], mat.wall, wS);
+const hiloLeaf = greyDoor(wS, "x", HILO_DOOR[0], HILO_DOOR[1], -0.03, 1, mat.doorD, true);   // se abre hacia el hilo al pasar la caja
+/* Pared de reuniones (d=AD) con una puerta gris */
+const wN = wallGroup("norte", 0,-1, AX/2, -AD-WT/2);
+wall("x", AD, AD+WT, 0, AX, AH, [{a:5.0,b:5.9,y0:0,y1:2.05}], mat.wall, wN);
+greyDoor(wN, "x", 5.0, 5.9, AD+0.03);
+/* Pared de la ventana (x=AX): ventana corredera de 2 hojas junto a la esquina, puerta gris (❓) y extintor */
+const wE = wallGroup("este", 1,0, AX+WT/2, -AD/2);
+wall("d", AX, AX+WT, -WT, AD+WT, AH, [{a:0.55,b:2.05,y0:1.0,y1:2.0},{a:3.35,b:4.2,y0:0,y1:2.05}], mat.wall, wE);
+greyDoor(wE, "d", 3.35, 4.2, AX+0.03);
+slidingWindow(wE, 0.55, 2.05, 1.0, 2.0);
+extinguisher(wE, AX-0.1, 2.75);
+
+/* Puerta con marco. out = hacia qué lado queda el almacén (+1 o −1) */
+function greyDoor(parent, along, a, b, f, out=-1, m=mat.doorG, hinge=false){
+  const w=b-a, h=2.03, t=0.04;
+  let leaf = null;
+  if(hinge){                                                    // hoja que gira: bisagra en a (solo along "x")
+    leaf = new THREE.Group(); leaf.name = "hoja"; leaf.position.set(a+0.01, 0, -f); parent.add(leaf);
+    mesh(UB, m, leaf, (w-0.02)/2, h/2, 0, w-0.02, h, t);
+    mesh(UB, mat.black, leaf, w-0.09, 1.05, out*0.04, 0.12, 0.03, 0.03); }
+  else if(along==="x"){ mesh(UB, m, parent, (a+b)/2, h/2, f, w-0.02, h, t);
+    mesh(UB, mat.black, parent, b-0.08, 1.05, f+out*0.04, 0.12, 0.03, 0.03); }
+  else { mesh(UB, m, parent, f, h/2, (a+b)/2, t, h, w-0.02);
+    mesh(UB, mat.black, parent, f+out*0.04, 1.05, b-0.08, 0.03, 0.03, 0.12); }
+  /* marco */
+  if(along==="x"){ [a,b].forEach(v=>mesh(UB, m, parent, v, 1.03, f+out*0.02, 0.05, 2.08, 0.06)); mesh(UB, m, parent, (a+b)/2, 2.07, f+out*0.02, w+0.05, 0.05, 0.06); }
+  else { [a,b].forEach(v=>mesh(UB, m, parent, f+out*0.02, 1.03, v, 0.06, 2.08, 0.05)); mesh(UB, m, parent, f+out*0.02, 2.07, (a+b)/2, 0.06, 0.05, w+0.05); }
+  return leaf;
+}
+function slidingWindow(parent, a, b, y0, y1){
+  const xm = AX+WT/2, w=b-a, h=y1-y0, half=w/2;
+  mesh(UB, mat.alu, parent, xm, y0-0.015, (a+b)/2, WT+0.08, 0.03, w+0.04);           // alféizar
+  [[a,a+half+0.03,-0.015],[a+half-0.03,b,0.015]].forEach(([p,q,off])=>{
+    const c=(p+q)/2, L=q-p;
+    mesh(UB, mat.alu, parent, xm+off, y0+0.03, c, 0.03, 0.05, L);
+    mesh(UB, mat.alu, parent, xm+off, y1-0.03, c, 0.03, 0.05, L);
+    mesh(UB, mat.alu, parent, xm+off, (y0+y1)/2, p+0.025, 0.03, h, 0.05);
+    mesh(UB, mat.alu, parent, xm+off, (y0+y1)/2, q-0.025, 0.03, h, 0.05);
+    mesh(UB, mat.glass, parent, xm+off, (y0+y1)/2, c, 0.006, h-0.1, L-0.1);
+  });
+}
+function extinguisher(parent, x, d){
+  mesh(UC, mat.fireR, parent, x, 0.95, d, 0.075, 0.48, 0.075);
+  mesh(UC, mat.black, parent, x, 1.23, d, 0.03, 0.08, 0.03);
+  mesh(UB, mat.black, parent, x-0.01, 1.28, d, 0.05, 0.02, 0.12);
+  mesh(UC, mat.black, parent, x-0.08, 1.0, d+0.06, 0.012, 0.42, 0.012);
+  const sign = labelMat("EXTINTOR", { bg:"#c51f1f", fg:"#ffffff", border:false });
+  mesh(UP, sign, parent, AX-0.002, 1.62, d, 0.2, 0.2/4, 1, -Math.PI/2);
+}
+
+/* ===================================================================
+   2. OBRA: cuarto de madera (montantes por dentro, tablero blanco por fuera)
+   =================================================================== */
+/* Piezas que se montan con el scroll. Cada una tiene su tramo (start–end, con u de 0 a 1) y su forma de entrar:
+   grow = crece desde el suelo · drop = baja desde arriba · panel = crece y se acerca desde fuera (dir = [x, d]) */
+const clamp01 = v => v<0 ? 0 : v>1 ? 1 : v;
+const easeOut = k => 1-Math.pow(1-k,3);
+class Build {
+  constructor(parent){ this.parent = parent; this.items = []; this.meshes = []; this.u = -1; }
+  add(m, x0, x1, d0, d1, y0, h, start, end, mode, color=null, dir=null){
+    this.items.push({ m, cx:(x0+x1)/2, cy:y0+h/2, cz:-(d0+d1)/2, sx:Math.abs(x1-x0), sy:h, sz:Math.abs(d1-d0), start, end, mode, color, dir }); }
+  build(){
+    const byMat = new Map(); this.items.forEach(it=>{ if(!byMat.has(it.m)) byMat.set(it.m, []); byMat.get(it.m).push(it); });
+    for(const [m, list] of byMat){
+      const im = new THREE.InstancedMesh(UB, m, list.length); const anyColor = list.some(i=>i.color);
+      list.forEach((it,i)=>{ it.im = im; it.i = i; if(anyColor) im.setColorAt(i, it.color || WHITE); });
+      im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.castShadow = im.receiveShadow = true;
+      im.frustumCulled = false;                     // son pocas piezas y se mueven: no vale la pena recalcular su caja
+      this.parent.add(im); this.meshes.push(im);
+    }
+    this.update(1);
+  }
+  update(u){
+    if(u === this.u) return false; this.u = u;
+    for(const it of this.items){
+      const e = easeOut(clamp01((u - it.start)/(it.end - it.start)));
+      if(e <= 0){ it.im.setMatrixAt(it.i, _m.makeScale(0,0,0)); continue; }
+      let y = it.cy, z = it.cz, x = it.cx, sy = it.sy;
+      if(it.mode === "grow" || it.mode === "panel"){ sy = it.sy*e; y = it.cy - it.sy/2 + sy/2; }
+      if(it.mode === "drop") y += (1-e)*0.5;
+      if(it.mode === "panel"){ x += it.dir[0]*(1-e)*0.4; z -= it.dir[1]*(1-e)*0.4; }
+      _p.set(x, y, z); _s.set(it.sx, sy, it.sz); _q.identity(); it.im.setMatrixAt(it.i, _m.compose(_p, _q, _s));
+    }
+    this.meshes.forEach(im=>im.instanceMatrix.needsUpdate = true);
+    return true;
+  }
+}
+const obra = new Build(G.obra);
+let doorHinge, tabletScreen;
+{
+  const g = G.obra, SW = 0.045, SD = 0.07;
+  const studCol = ()=> new THREE.Color().setHSL(0.09, 0.35, 0.78 + rand()*0.12);
+  /* 1) Estructura (u 0,02–0,44): en orden de obra, una pieza detrás de otra */
+  const seq = [], P = (x0,x1,d0,d1,y0,h,mode)=>seq.push([x0,x1,d0,d1,y0,h,mode]);
+  /* Tabique largo, paralelo a x, en d = RD1: durmiente, montantes, travesaño y testero */
+  const dA0 = RD1, dA1 = RD1+SD;
+  P(RX0, RX1, dA0, dA1, 0, SW, "drop");
+  for(const x of [0.03,0.6,1.2,1.8,2.4,3.0,RX1-0.03]) P(x-SW/2, x+SW/2, dA0, dA1, 0, RH, "grow");
+  P(RX0, RX1, dA0, dA1, 1.2, SW, "drop"); P(RX0, RX1, dA0, dA1, RH-SW, SW, "drop");
+  /* Tabique corto con la puerta, paralelo a d, en x = RX1 */
+  const xB0 = RX1, xB1 = RX1+SD;
+  P(xB0, xB1, 0, DOOR.d0, 0, SW, "drop"); P(xB0, xB1, DOOR.d1, RD1+SD, 0, SW, "drop");
+  for(const d of [0.03,0.6,DOOR.d0-SW/2,DOOR.d1+SW/2,2.65,RD1-0.02]) P(xB0, xB1, d-SW/2, d+SW/2, 0, RH, "grow");
+  P(xB0, xB1, DOOR.d0-SW, DOOR.d1+SW, DOOR.h, SW, "drop");
+  P(xB0, xB1, 0, DOOR.d0-SW, 1.2, SW, "drop"); P(xB0, xB1, DOOR.d1+SW, RD1, 1.2, SW, "drop");
+  P(xB0, xB1, 0, RD1+SD, RH-SW, SW, "drop");
+  seq.forEach((p,i)=>{ const st = 0.02 + i*0.34/seq.length; obra.add(mat.stud, ...p.slice(0,6), st, st+0.08, p[6], studCol()); });
+  /* 2) Tableros (u 0,42–0,80): de 1,2 m como mucho, primero el tabique largo y luego el de la puerta */
+  const bx = xB1, bx1 = xB1+0.015;
+  const boards = [
+    [RX0, 1.2, dA1, dA1+0.015, 0, RH, [0,1]], [1.2, 2.4, dA1, dA1+0.015, 0, RH, [0,1]], [2.4, bx1, dA1, dA1+0.015, 0, RH, [0,1]],
+    [bx, bx1, 0, DOOR.d0, 0, RH, [1,0]], [bx, bx1, DOOR.d1, dA1+0.015, 0, RH, [1,0]], [bx, bx1, DOOR.d0, DOOR.d1, DOOR.h, RH-DOOR.h, [1,0]] ];
+  boards.forEach((b,i)=>{ const st = 0.42 + i*0.055; obra.add(mat.board, ...b.slice(0,6), st, st+0.1, "panel", null, b[6]); });
+  /* 3) Marco negro de la puerta y marco negro de la tablet, a la izquierda de la puerta (u 0,80–0,97) */
+  const fx0 = bx1, fx1 = bx1+0.03;
+  [[fx0-0.1, fx1, DOOR.d0-0.04, DOOR.d0, 0, DOOR.h+0.04], [fx0-0.1, fx1, DOOR.d1, DOOR.d1+0.04, 0, DOOR.h+0.04],
+   [fx0-0.1, fx1, DOOR.d0-0.04, DOOR.d1+0.04, DOOR.h, 0.04], [bx1, bx1+0.02, TAB.d-0.16, TAB.d+0.16, TAB.y-0.11, 0.22]]
+    .forEach((f,i)=>{ const st = 0.80 + i*0.03; obra.add(mat.black, ...f, st, st+0.08, "drop"); });
+  /* Pantalla de la tablet: se enciende cuando termina la obra */
+  tabletScreen = new THREE.Mesh(UP, new THREE.MeshBasicMaterial({ map:tabletTexture(SCR_DISCOS[0]), toneMapped:false }));
+  tabletScreen.scale.set(0.27, 0.174, 1); tabletScreen.position.set(bx1+0.0205, TAB.y, -TAB.d); tabletScreen.rotation.y = Math.PI/2;
+  tabletScreen.name = "tablet"; g.add(tabletScreen);
+  /* Puerta blanca: bisagras a la izquierda, abre hacia fuera. Entra cerrada al final de la obra */
+  const W = DOOR.d1 - DOOR.d0 - 0.02;
+  const hinge = doorHinge = new THREE.Group(); hinge.name = "puerta"; hinge.position.set(fx1, 0, -DOOR.d0); g.add(hinge);
+  const leaf = new THREE.Mesh(UB, mat.doorW); leaf.scale.set(0.04, 2.0, W); leaf.position.set(0.02, 1.0, -W/2-0.01);
+  leaf.castShadow = leaf.receiveShadow = true; hinge.add(leaf);
+  const handle = new THREE.Mesh(UB, mat.black); handle.scale.set(0.05,0.025,0.12); handle.position.set(0.065,1.02,-W+0.07); hinge.add(handle);
+}
+
+/* ===================================================================
+   3. DENTRO: dos estanterías (montantes azules, largueros naranjas, baldas de aglomerado) y los consumibles
+   =================================================================== */
+/* front = 'd+' (mira hacia d creciente) o 'd-' */
+function shelf(g, x0, x1, d0, d1, levels, H, front, mU=mat.upright, mB=mat.beam){
+  const U = 0.04;
+  MODE = "grow"; [[x0,d0],[x0,d1-U],[x1-U,d0],[x1-U,d1-U]].forEach(([x,d])=>B(g, mU, x, x+U, d, d+U, 0, H));
+  MODE = "pop";
+  [x0, x1-U].forEach(x=>{                                        // celosía de los laterales
+    let prev = 0.05; [...levels, H-0.05].forEach((y,i)=>{ const dd=d1-d0-U, dy=y-prev, L=Math.hypot(dd,dy), phi=Math.atan2(dd,dy)*(i%2?1:-1);
+      g.box.add(mU, x+U/2, (prev+y)/2, (d0+d1)/2, 0.012, L, 0.02, phi, 0, 0); prev=y; }); });
+  MODE = "drop";
+  levels.forEach(y=>{
+    B(g, mB, x0+U, x1-U, d0, d0+0.035, y-0.06, 0.06); B(g, mB, x0+U, x1-U, d1-0.035, d1, y-0.06, 0.06);
+    [x0, x1-U].forEach(x=>B(g, mU, x, x+U, d0, d1, y-0.04, 0.03));
+    B(g, mat.chip, x0+0.01, x1-0.01, d0, d1, y, 0.018);
+  });
+  return { front, dF: front==="d+" ? d1 : d0, ry: front==="d+" ? Math.PI : 0, sgn: front==="d+" ? 1 : -1 };
+}
+/* Etiqueta en el larguero de delante */
+function beamLabel(g, s, text, x, y, w=0.17){
+  mesh(UP, labelMat(text), g, x, y-0.03, s.dF + s.sgn*0.002, w, w/4, 1, s.ry).castShadow = false; }
+function minmax(g, s, x, y, m=tapeMat){ const t = mesh(UP, m, g, x, y-0.03, s.dF + s.sgn*0.002, 0.11, 0.0275, 1, s.ry); t.castShadow = false; return t; }
+/* Cinta de la balda de los discos: la misma, pero se enciende al bajar del mínimo (cierre) */
+const tapeMinMat = tapeMat.clone(); tapeMinMat.emissive = new THREE.Color("#ffffff"); tapeMinMat.emissiveMap = tapeMat.map; tapeMinMat.emissiveIntensity = 0;
+let TAPE_MIN;
+
+/* Disco suelto apilado: n discos de radio r y grosor t, con la etiqueta de papel del centro en el de arriba */
+function discStack(g, m, x, y, d, r, n, t){
+  for(let i=0;i<n;i++) C(g, m, x+(rand()-.5)*0.003, y+t/2+i*(t+0.0006), d+(rand()-.5)*0.003, r, t);
+  const top = y + n*(t+0.0006);
+  C(g, mat.paper, x, top+0.0004, d, r*0.42, 0.0008);
+  C(g, mat.black, x, top+0.0009, d, r*0.18, 0.0008);
+}
+/* Caja abierta (cajón rojo o cubeta azul). Devuelve el hueco interior */
+function openBox(g, m, cx, y, cd, w, h, dep, wallT=0.006){
+  const x0=cx-w/2, x1=cx+w/2, d0=cd-dep/2, d1=cd+dep/2;
+  B(g, m, x0, x1, d0, d1, y, 0.006);
+  B(g, m, x0, x1, d0, d0+wallT, y, h); B(g, m, x0, x1, d1-wallT, d1, y, h);
+  B(g, m, x0, x0+wallT, d0, d1, y, h); B(g, m, x1-wallT, x1, d0, d1, y, h);
+  return { x0:x0+wallT, x1:x1-wallT, d0:d0+wallT, d1:d1-wallT, y:y+0.006, h };
+}
+/* Cajón rojo con tapa transparente y etiqueta; fill() mete las piezas dentro */
+function drawer(g, s, cx, y, cd, label, fill, w=0.30){
+  const h=0.13, dep=0.40;
+  const inn = openBox(g, mat.red, cx, y, cd, w, h, dep);
+  if(fill) fill(inn);                                            // primero las piezas y luego la tapa (así se ve en el montaje)
+  B(g, mat.lid, cx-w/2, cx+w/2, cd-dep/2, cd+dep/2, y+h, 0.006);
+  mesh(UP, labelMat(label), g, cx, y+h*0.55, cd + s.sgn*(dep/2+0.002), 0.2, 0.05, 1, s.ry).castShadow=false;
+}
+/* Piezas tumbadas al azar dentro de un hueco */
+function scatter(g, inn, m, n, r, len, layers=2){
+  for(let i=0;i<n;i++){ const L = len*(0.9+rand()*0.2), a = (rand()-.5)*0.6;          // casi a lo largo del cajón
+    const hx = Math.abs(Math.sin(a))*L/2 + r + 0.004, hd = Math.abs(Math.cos(a))*L/2 + r + 0.004;
+    const x = inn.x0+hx+rand()*Math.max(0,(inn.x1-inn.x0-2*hx)), d = inn.d0+hd+rand()*Math.max(0,(inn.d1-inn.d0-2*hd));
+    g.cyl.add(m, x, inn.y+r+(i%layers)*r*1.8, d, r, L, r, Math.PI/2, a, 0, null, "YXZ"); }
+}
+function upright(g, inn, m, n, r, h){
+  const cols = Math.max(1, Math.floor((inn.x1-inn.x0)/(r*2.6))), rows = Math.ceil(n/cols);
+  for(let i=0;i<n;i++){ const cx = inn.x0+r*1.4+(i%cols)*r*2.6, cd = inn.d0+0.03+Math.floor(i/cols)*((inn.d1-inn.d0-0.06)/Math.max(1,rows-1));
+    C(g, m, cx, inn.y+h/2, cd, r, h); }
+}
+function carton(g, x0, x1, d0, d1, y, h){ B(g, mat.carton, x0, x1, d0, d1, y, h, new THREE.Color().setHSL(0.08, 0.32, 0.55+rand()*0.1));
+  B(g, mat.paper, x0+0.02, x0+0.14, d1-0.001, d1+0.001, y+h*0.45, h*0.35); }
+
+/* Caja de discos de corte que se saca en la salida de ejemplo: es una pieza suelta (no va en el lote) para poder moverla.
+   Se ilumina en naranja mientras se lleva */
+let pick, PICK_HOME;
+const pickMat = S({ color:"#c3965e", roughness:.85, emissive:"#e8772e", emissiveIntensity:0 });
+function pickBox(g, x, y, d){
+  const grp = new THREE.Group(); grp.name = "caja de la salida"; grp.position.set(x, y, -d); g.add(grp);
+  const box = new THREE.Mesh(UB, pickMat); box.scale.set(0.44, 0.14, 0.32); box.castShadow = box.receiveShadow = true; grp.add(box);
+  const lab = new THREE.Mesh(UP, labelMat("DISCOS|DE CORTE", { w:256, h:128 })); lab.scale.set(0.14, 0.07, 1);
+  lab.position.set(0, 0, -0.161); lab.rotation.y = Math.PI; grp.add(lab);
+  if(PH) PH.items.push({ seq:SEQ++, obj:grp, s:grp.scale.clone() });          // entra con su balda en el montaje
+  PICK_HOME = [x, y, d]; return grp;
+}
+
+/* --- Estantería grande de la izquierda (al entrar), contra la pared de la puerta gris: 4 baldas (fotos del 2026-12-02) ---
+   De abajo arriba: EPIs y guantes · cajones de MIG y TIG · discos · la de arriba, libre */
+{
+  const g = G.dentro, x0 = 1.25, x1 = 3.35, d0 = 0.03, d1 = 0.83;
+  const L = [0.12, 0.62, 1.12, 1.68];
+  phase("L", 0, 0.3);                                            // estructura
+  const s = shelf(g, x0, x1, d0, d1, L, 2.05, "d+");
+  const top = y => y + 0.018;
+  /* Balda 1 (abajo): guantes en bolsas, chalecos, mascarillas y gafas */
+  phase("L", 0.3, 0.5);
+  for(let i=0;i<5;i++) B(g, i%2?mat.glove:mat.bag, 1.33+i*0.21, 1.51+i*0.21, d0+0.1+rand()*0.05, d0+0.62, top(L[0]), 0.13+rand()*0.06);
+  B(g, mat.vest, 2.42, 2.82, d0+0.12, d0+0.6, top(L[0]), 0.06);
+  for(let i=0;i<2;i++) B(g, mat.plastic, 2.9+i*0.17, 3.04+i*0.17, d0+0.3, d0+0.5, top(L[0]), 0.07);
+  B(g, mat.bag, 2.9, 3.25, d0+0.08, d0+0.26, top(L[0]), 0.1);
+  beamLabel(g, s, "EPIS", 1.55, L[0], 0.12); beamLabel(g, s, "GUANTES", 1.9, L[0], 0.14); minmax(g, s, 3.2, L[0]+0.07);
+  /* Balda 2: cajones rojos de MIG y de TIG (toberas, puntas, difusores, tungstenos…) */
+  phase("L", 0.5, 0.73);
+  const cdD = d1 - 0.24, dx = 0.282, w = 0.27, xs = i => x0 + 0.19 + i*dx;
+  drawer(g, s, xs(0), top(L[1]), cdD, "PUNTAS", inn=>scatter(g, inn, mat.copper, 40, 0.0035, 0.045, 3), w);
+  drawer(g, s, xs(1), top(L[1]), cdD, "DIFUSORES", inn=>upright(g, inn, mat.brass, 18, 0.009, 0.03), w);
+  drawer(g, s, xs(2), top(L[1]), cdD, "TOBERAS MIG", inn=>scatter(g, inn, mat.copper, 10, 0.011, 0.07, 1), w);
+  drawer(g, s, xs(3), top(L[1]), cdD, "TAPONES", inn=>upright(g, inn, mat.plastic, 15, 0.009, 0.04), w);
+  drawer(g, s, xs(4), top(L[1]), cdD, "TUNGSTENOS", inn=>scatter(g, inn, mat.tung, 30, 0.0012, 0.15, 3), w);
+  drawer(g, s, xs(5), top(L[1]), cdD, "GASLENS", inn=>upright(g, inn, mat.brass, 15, 0.009, 0.025), w);
+  drawer(g, s, xs(6), top(L[1]), cdD, "TOBERA CERÁMICA", inn=>upright(g, inn, mat.pink, 15, 0.01, 0.035), w);
+  beamLabel(g, s, "MIG", xs(1), L[1], 0.12); beamLabel(g, s, "TIG", xs(4)+0.14, L[1], 0.12); minmax(g, s, 3.2, L[1]);
+  /* Balda 3: discos — cajas al fondo y, delante, corte Ø125, desbaste, fibra y láminas */
+  phase("L", 0.73, 0.98);
+  for(let i=0;i<4;i++){ const a = 1.32+i*0.5;
+    if(i === 1){ pick = pickBox(g, a+0.22, top(L[2])+0.07, d0+0.2); continue; }   // la caja de la salida de ejemplo (subtarea 3c)
+    carton(g, a, a+0.44, d0+0.04, d0+0.36, top(L[2]), 0.14);
+    if(i%2===0) carton(g, a+0.02, a+0.42, d0+0.06, d0+0.34, top(L[2])+0.14, 0.12); }
+  for(let i=0;i<3;i++) discStack(g, mat.discB, 1.42+i*0.17, top(L[2]), 0.6, 0.0625, 24, 0.0022);
+  discStack(g, mat.disc, 2.0, top(L[2]), 0.6, 0.0625, 9, 0.007);
+  discStack(g, mat.fibre, 2.32, top(L[2]), 0.58, 0.09, 30, 0.0012);
+  discStack(g, mat.fibre, 2.56, top(L[2]), 0.58, 0.09, 22, 0.0012);
+  for(let i=0;i<3;i++) discStack(g, mat.flap, 2.85+i*0.15, top(L[2]), 0.62, 0.0575, 6, 0.012);
+  beamLabel(g, s, "DISCOS", 1.6, L[2]); TAPE_MIN = minmax(g, s, 3.2, L[2], tapeMinMat);
+  PH = null;
+}
+
+/* --- Estantería de la derecha (al entrar), contra el tabique largo: más pequeña, 3 baldas ---
+   Fresas, abanicos y cepillos (el portátil y la máquina que hay encima no son consumibles: no salen) */
+{
+  const g = G.dentro, x0 = 1.7, x1 = 3.35, d0 = RD1-0.70, d1 = RD1-0.03;
+  const L = [0.12, 0.6, 1.08];
+  phase("R", 0, 0.3);                                            // estructura
+  const s = shelf(g, x0, x1, d0, d1, L, 1.22, "d-");
+  const top = y => y + 0.018, cd = (d0+d1)/2;
+  /* Arriba: fresas (en bandeja y en sus blísteres azules) — se llena la última */
+  phase("R", 0.76, 0.98);
+  { const inn = openBox(g, mat.tray, 2.1, top(L[2]), cd, 0.62, 0.05, 0.5, 0.005);
+    for(let i=0;i<24;i++){ const x=inn.x0+0.04+(i%8)*0.075, d=inn.d0+0.08+Math.floor(i/8)*0.15;
+      C(g, mat.steel, x, inn.y+0.025, d, 0.003, 0.05); C(g, mat.tung, x, inn.y+0.058, d, 0.006, 0.018); }
+    for(let i=0;i<6;i++) B(g, mat.bin, 2.55+i*0.11, 2.63+i*0.11, d0+0.12, d0+0.32, top(L[2]), 0.02); }
+  beamLabel(g, s, "FRESAS", 2.1, L[2], 0.15); minmax(g, s, 3.2, L[2]);
+  /* Medio: abanicos (rueda de láminas con vástago) en la caja amarilla */
+  phase("R", 0.53, 0.75);
+  { const inn = openBox(g, mat.yellow, 2.2, top(L[1]), cd, 0.7, 0.12, 0.45, 0.006);
+    for(let i=0;i<10;i++){ const x=inn.x0+0.07+(i%5)*0.135, d=inn.d0+0.1+Math.floor(i/5)*0.22;
+      C(g, mat.flap, x, inn.y+0.02, d, 0.035, 0.035); C(g, mat.steel, x, inn.y+0.055, d, 0.003, 0.04); } }
+  beamLabel(g, s, "ABANICOS", 2.2, L[1], 0.15); minmax(g, s, 3.2, L[1]);
+  /* Abajo: cepillos (de copa y de pincel) en bandeja y en sus cajas — se llena la primera */
+  phase("R", 0.3, 0.52);
+  { const inn = openBox(g, mat.tray, 2.1, top(L[0]), cd, 0.62, 0.05, 0.5, 0.005);
+    for(let i=0;i<8;i++){ const x=inn.x0+0.08+(i%4)*0.15, d=inn.d0+0.12+Math.floor(i/4)*0.24;
+      C(g, mat.steel, x, inn.y+0.018, d, 0.038, 0.035); C(g, mat.black, x, inn.y+0.04, d, 0.015, 0.012); }
+    for(let i=0;i<3;i++) carton(g, 2.55+i*0.24, 2.75+i*0.24, d0+0.1, d1-0.1, top(L[0]), 0.14); }
+  beamLabel(g, s, "CEPILLOS", 2.1, L[0], 0.15); minmax(g, s, 3.2, L[0]+0.07);
+  PH = null; MODE = "drop";
+}
+
+/* Pantallas de la tablet, en el orden del flujo real (familia → grupo → consumible → cantidad → Apuntar).
+   Cada pantalla: { paso, items, sel, bh } (botones) · { paso, qty } (cantidad y Apuntar) · { done } (apuntado).
+   Discos: 0 familia · 1 familia elegida · 2 grupo elegido · 3 consumible elegido · 4 cantidad y Apuntar · 5 apuntado (1 caja de discos de corte).
+   Hilo (un solo grupo, la tablet se lo salta, como en Index.html): 0 familia · 1 Hilo · 2 consumible · 3 cantidad · 4 apuntado (1 bobina de Tubrod 15.14) */
+function tabletTexture(sc){
+  return canvasTex(1024, 660, (x,w,h)=>{
+    x.fillStyle="#f5f7fa"; x.fillRect(0,0,w,h);
+    x.fillStyle="#1f57b5"; x.fillRect(0,0,w,104);
+    x.fillStyle="#fff"; x.textBaseline="middle"; x.textAlign="left"; x.font=`700 44px ${FONT}`; x.fillText("Salida de consumibles", 40, 54);
+    if(sc.done){                                                   // apuntado
+      x.fillStyle="#2c9a58"; x.beginPath(); x.arc(w/2, 290, 92, 0, Math.PI*2); x.fill();
+      x.strokeStyle="#fff"; x.lineWidth=22; x.lineCap="round"; x.lineJoin="round";
+      x.beginPath(); x.moveTo(w/2-44, 292); x.lineTo(w/2-10, 326); x.lineTo(w/2+48, 256); x.stroke();
+      x.textAlign="center"; x.fillStyle="#1a2027"; x.font=`700 52px ${FONT}`; x.fillText("Salida apuntada", w/2, 456);
+      x.fillStyle="#56616c"; x.font=`600 34px ${FONT}`; x.fillText(sc.done, w/2, 520);
+      return;
+    }
+    x.fillStyle="#56616c"; x.font=`600 30px ${FONT}`; x.fillText(sc.paso, 40, 152);
+    if(sc.qty){                                                    // cantidad: − 1 + y el botón Apuntar pulsado
+      x.textAlign="center";
+      [["−",300],["+",724]].forEach(([s,cx])=>{ x.fillStyle="#ffffff"; x.strokeStyle="#c9d4e4"; x.lineWidth=3; roundRect(x,cx-70,210,140,140,20); x.fill(); x.stroke();
+        x.fillStyle="#1a2027"; x.font=`700 72px ${FONT}`; x.fillText(s, cx, 282); });
+      x.fillStyle="#1a2027"; x.font=`800 96px ${FONT}`; x.fillText("1", w/2, 270); x.font=`600 30px ${FONT}`; x.fillStyle="#56616c"; x.fillText(sc.qty, w/2, 336);
+      x.fillStyle="#174a9c"; roundRect(x,262,420,500,140,24); x.fill();
+      x.fillStyle="#fff"; x.font=`700 52px ${FONT}`; x.fillText("Apuntar", w/2, 492);
+      return;
+    }
+    const bh = sc.bh || 180, gap = bh < 180 ? 16 : 24, y0 = bh < 180 ? 186 : 200;
+    sc.items.forEach((t,i)=>{ const col=i%3, row=Math.floor(i/3), bw=300, bx=40+col*(bw+22), by=y0+row*(bh+gap), on = i === sc.sel;
+      x.fillStyle = on ? "#1f57b5" : "#ffffff"; x.strokeStyle = on ? "#1f57b5" : "#c9d4e4"; x.lineWidth=3; roundRect(x,bx,by,bw,bh,20); x.fill(); x.stroke();
+      x.fillStyle = on ? "#ffffff" : "#1a2027"; x.textAlign="center"; fitText(x,t,bw-40,bh < 180 ? 40 : 44); x.fillText(t,bx+bw/2,by+bh/2); x.textAlign="left"; });
+  });
+}
+function roundRect(x,a,b,w,h,r){ x.beginPath(); x.moveTo(a+r,b); x.arcTo(a+w,b,a+w,b+h,r); x.arcTo(a+w,b+h,a,b+h,r); x.arcTo(a,b+h,a,b,r); x.arcTo(a,b,a+w,b,r); x.closePath(); }
+
+let CUBETA, BOX_DEST;
+/* ===================================================================
+   4. FUERA: estantería pequeña bajo la ventana (cubetas azules con los discos) y estantería de cajas junto a la puerta gris
+   =================================================================== */
+{
+  const g = G.fuera, U = 0.04;
+  /* Estantería pequeña: baja (≈0,95 m), a lo largo de la pared de la ventana; mira hacia el almacén (−x) */
+  const x0 = AX-0.48, x1 = AX-0.04, d0 = 0.75, d1 = 2.05, H = 0.95, L = [0.1, 0.48, 0.88];
+  [[x0,d0],[x1-U,d0],[x0,d1-U],[x1-U,d1-U]].forEach(([x,d])=>B(g, mat.upright, x, x+U, d, d+U, 0, H));
+  L.forEach(y=>{ B(g, mat.beam, x0, x0+0.035, d0+U, d1-U, y-0.06, 0.06); B(g, mat.beam, x1-0.035, x1, d0+U, d1-U, y-0.06, 0.06);
+    B(g, mat.chip, x0+0.01, x1-0.01, d0, d1, y, 0.018); });
+  const labelX = (text, y, d, w=0.18)=>{ mesh(UP, labelMat(text), g, x0-0.002, y-0.03, d, w, w/4, 1, -Math.PI/2).castShadow=false; };
+  /* Arriba: cubetas azules con los discos sueltos, ya descontados en la tablet */
+  const cx = (x0+x1)/2, top = L[2]+0.018;
+  const bins = [["DISCO CORTE", mat.discB, 0.0625, 0.0022, 30],["DESBASTE", mat.disc, 0.0625, 0.007, 9],["LÁMINAS", mat.flap, 0.0575, 0.012, 6]];
+  bins.forEach(([name, m, r, t, n], i)=>{
+    const cd = d0+0.23+i*0.42, inn = openBox(g, mat.bin, cx, top, cd, 0.4, 0.14, 0.38);
+    [[-0.08,-0.08],[0.08,-0.08],[-0.08,0.08],[0.08,0.08]].forEach(([ox,od],k)=>discStack(g, m, cx+ox, inn.y, cd+od, r, Math.max(3, n-k*3), t));
+    labelX(name, L[2], cd, 0.16);
+    if(i === 0){ CUBETA = { x:cx-0.08, d:cd+0.08, y:inn.y + Math.max(3, n-2*3)*(t+0.0006) };   // montón de atrás a la izquierda: aquí caen los discos de la caja
+                 BOX_DEST = [cx, top+0.14+0.16, cd]; }                                         // la caja se para encima de la cubeta
+  });
+  mesh(UP, tapeMat, g, x0-0.002, L[2]-0.03, d1-0.12, 0.11, 0.0275, 1, -Math.PI/2).castShadow=false;
+  /* Medio y abajo: cajas de discos de reserva */
+  for(let i=0;i<3;i++) carton(g, x0+0.04, x1-0.04, d0+0.06+i*0.42, d0+0.4+i*0.42, L[1]+0.018, 0.14);
+  for(let i=0;i<2;i++) carton(g, x0+0.04, x1-0.04, d0+0.1+i*0.6, d0+0.5+i*0.6, L[0]+0.018, 0.2);
+  /* Estantería grande de cajas, entre la puerta gris y la esquina de la ventana (no es de consumibles) */
+  const s = shelf(g, HILO_DOOR[1]+0.2, AX-0.1, 0.03, 0.58, [0.15,0.7,1.25,1.8], 2.0, "d+");
+  [0.15,0.7,1.25,1.8].forEach((y,k)=>{ for(let i=0;i<4;i++){ if((i+k)%4===3) continue; const a = HILO_DOOR[1]+0.3+i*0.43;
+    carton(g, a, a+0.36, 0.08, 0.5, y+0.018, 0.14+((i+k)%2)*0.08); } });
+}
+
+/* ===================================================================
+   4b. ALMACÉN DEL HILO Y EL ARCO-AIRE (fotos y explicación del alumno, 2026-12-03), al otro lado de la puerta gris (d < 0).
+   Una valla con lona lo divide: delante, la estantería COGER (para todos, también las subcontratas); detrás, la reserva (solo Weldlab).
+   Distribución corregida por el alumno sobre una captura (2026-12-03): la puerta del taller está en la pared x = AX, junto al tabique del almacén;
+   a su izquierda, en la esquina, COGER; enfrente, la lona, con la ventana a su izquierda; detrás de la lona (lado x = 0), la reserva en L.
+   Medidas ❓: el largo del almacén (6,85 m) y ≈2,7 m de ancho (plano del taller); sitios exactos de la puerta, la ventana y la lona, a ojo
+   =================================================================== */
+const HW = 2.7, HD0 = -WT, HD1 = -WT-HW;                   // d de −2,82 a −0,12
+const TDOOR = [-1.1, -0.2];                                 // puerta del taller: en la pared x = AX, tramo de d (❓)
+const WIN = [2.35, 3.85];                                   // ventana en la pared del fondo (d = HD1), junto a la lona (❓)
+const LONA = { x:2.1, d0:-2.0, d1:-0.45, h:1.9 };          // valla con lona negra, de pie, con su cartel
+G.hilo = makeGroup("hilo");
+const HSUBS = [];                                           // estanterías giradas: cada una con su propio lote de piezas
+Object.assign(mat, {
+  hUp:   S({ color:"#2b2e33", roughness:.5, metalness:.4 }),
+  hBeam: S({ color:"#c7342b", roughness:.45, metalness:.3 }),
+  hGrey: S({ color:"#9a9fa5", roughness:.6, metalness:.2 }),
+  wire:  S({ color:"#ffffff", roughness:.7 }),               // el color va por pieza (amarillo o gris)
+  arco:  S({ color:"#b8653a", roughness:.6 }),
+  purus: S({ color:"#ffffff", roughness:.55 }),
+  lona:  S({ color:"#141518", roughness:.3, metalness:.05 }),
+});
+function wallGroupIn(parent, name, nx, nz, cx, cz){ const g = new THREE.Group(); g.name = name;
+  g.userData = { n:new THREE.Vector3(nx,0,nz), c:new THREE.Vector3(cx,1.3,cz) }; parent.add(g); walls.push(g); return g; }
+/* Estantería del hilo (montantes negros, largueros rojos), en su propio grupo girado ry. En local: a lo largo de x, el frente en +d.
+   Mirándola de frente, la izquierda es +x local */
+function hShelf(x, d, ry, len, dep, levels, H, mU=mat.hUp, mB=mat.hBeam){
+  const g = new THREE.Group(); g.position.set(x, 0, -d); g.rotation.y = ry; g.box = new Batch(UB); g.cyl = new Batch(UC);
+  G.hilo.add(g); HSUBS.push(g);
+  const s = shelf(g, -len/2, len/2, -dep/2, dep/2, levels, H, "d+", mU, mB); s.g = g; return s; }
+const topOf = y => y + 0.018;
+const YELLOW = () => new THREE.Color().setHSL(0.13, 0.85, 0.52+rand()*0.05);
+const ALU = () => new THREE.Color().setHSL(0.58, 0.06, 0.78+rand()*0.05);
+/* Caja de bobina (≈31 × 31 × 11 cm) con su franja oscura delante */
+function wireBox(g, cx, y, cd, col){ B(g, mat.wire, cx-0.155, cx+0.155, cd-0.155, cd+0.155, y, 0.11, col());
+  B(g, mat.plastic, cx-0.155, cx+0.155, cd+0.155, cd+0.157, y+0.035, 0.03); }
+function wireRow(s, x0, x1, y, layers=2, col=YELLOW, skip=null){
+  const n = Math.max(1, Math.floor((x1-x0)/0.34)), pad = ((x1-x0) - n*0.34)/2;
+  for(let i=0;i<n;i++) for(let k=0;k<layers;k++){ if(skip && skip(i,k)) continue; wireBox(s.g, x0+pad+0.17+i*0.34, y+k*0.112, 0, col); }
+  return x0+pad+0.17;                                       // centro de la primera columna
+}
+/* Arco-aire: cajas estrechas de electrodos, de fondo a fondo */
+function arcoRow(g, x0, x1, y){ for(let x=x0+0.06; x<x1-0.05; x+=0.11) for(let k=0;k<2;k++) B(g, mat.arco, x-0.05, x+0.05, -0.17, 0.17, y+k*0.085, 0.08); }
+/* Purus: paquetes alargados tumbados, con el color de cada tipo */
+const PURUS_COL = ["#c3242b","#1f57b5","#e9e6de","#2c9a58"].map(c=>new THREE.Color(c));
+function purusRow(g, x0, x1, y, dep){ let i = 0;
+  for(let x=x0+0.04; x<x1-0.03; x+=0.05, i++) for(let k=0;k<2;k++) C(g, mat.purus, x, y+0.022+k*0.042, 0, 0.021, dep-0.08, Math.PI/2, 0, 0, PURUS_COL[(i+k)%4]); }
+let boxA, boxB, HA, HB;
+const zoneMats = [], zoneGrp = new THREE.Group(); zoneGrp.name = "zonas"; zoneGrp.visible = false;
+{
+  const g = G.hilo;
+  /* Suelo, techo, paneles LED (las luces van siempre en la escena: si cambiara su número, se recompilarían todos los materiales) */
+  const fT = tex.floor.clone(); fT.repeat.set(AX/0.6, HW/0.6); fT.needsUpdate = true;
+  mesh(UP, S({ map:fT, roughness:.55 }), g, AX/2, 0, (HD0+HD1)/2, AX, HW).rotation.x = -Math.PI/2;
+  { const c = mesh(UP, mat.ceil, g, AX/2, AH, (HD0+HD1)/2, AX, HW); c.rotation.x = Math.PI/2; c.castShadow = false; }
+  [[2.0,(HD0+HD1)/2],[5.6,(HD0+HD1)/2]].forEach(([x,d])=>{ const l = mesh(UP, mat.led, g, x, AH-0.004, d, 0.58, 0.58); l.rotation.x = Math.PI/2; l.castShadow = false;
+    const p = new THREE.PointLight("#ffe7c4", 1.1, 5, 2); p.position.set(x, AH-0.1, -d); scene.add(p); });
+  /* Paredes: la del taller (x = AX, con su puerta), la de la ventana (d = HD1) y la de la reserva (x = 0). La de la puerta gris es la del almacén */
+  const wHS = wallGroupIn(g, "hilo-ventana", 0,1, AX/2, -(HD1-WT/2));
+  wall("x", HD1-WT, HD1, -WT, AX+WT, AH, [{a:WIN[0],b:WIN[1],y0:1.0,y1:2.0}], mat.wall, wHS);
+  const wHW = wallGroupIn(g, "hilo-reserva", -1,0, -WT/2, -(HD0+HD1)/2);
+  wall("d", -WT, 0, HD1, HD0, AH, [], mat.wall, wHW);
+  const wHE = wallGroupIn(g, "hilo-taller", 1,0, AX+WT/2, -(HD0+HD1)/2);
+  wall("d", AX, AX+WT, HD1, HD0, AH, [{a:TDOOR[0],b:TDOOR[1],y0:0,y1:2.05}], mat.wall, wHE);
+  /* Ventana */
+  { const wd = HD1-WT/2, a = WIN[0], b = WIN[1], c = (a+b)/2;
+    mesh(UB, mat.alu, wHS, c, 0.985, wd, b-a+0.04, 0.03, WT+0.08); mesh(UB, mat.alu, wHS, c, 1.975, wd, b-a, 0.05, 0.05);
+    [a+0.025, c, b-0.025].forEach(x=>mesh(UB, mat.alu, wHS, x, 1.5, wd, 0.04, 1.0, 0.05));
+    mesh(UB, mat.glass, wHS, c, 1.5, wd, b-a-0.05, 0.95, 0.006); }
+  /* Puerta del taller: abierta hacia el taller, con la bisagra del lado del almacén */
+  { const tW = TDOOR[1]-TDOOR[0]-0.02, th = new THREE.Group(); th.name = "puerta del taller";
+    th.position.set(AX+WT, 0, -(TDOOR[1]-0.01)); th.rotation.y = -0.17; wHE.add(th);
+    const leaf = new THREE.Mesh(UB, mat.doorG); leaf.scale.set(tW, 2.0, 0.04); leaf.position.set(tW/2, 1.0, 0.02); leaf.castShadow = leaf.receiveShadow = true; th.add(leaf);
+    const hd = new THREE.Mesh(UB, mat.black); hd.scale.set(0.12, 0.025, 0.05); hd.position.set(tW-0.08, 1.02, 0.07); th.add(hd);
+    [TDOOR[0], TDOOR[1]].forEach(v=>mesh(UB, mat.doorG, wHE, AX-0.02, 1.03, v, 0.06, 2.08, 0.05));
+    mesh(UB, mat.doorG, wHE, AX-0.02, 2.07, (TDOOR[0]+TDOOR[1])/2, 0.06, 0.05, TDOOR[1]-TDOOR[0]+0.05); }
+  /* Rótulos de las dos puertas, por el lado del hilo */
+  mesh(UP, labelMat("PUERTA DEL TALLER"), wHE, AX-0.002, 2.25, (TDOOR[0]+TDOOR[1])/2, 0.5, 0.125, 1, -Math.PI/2).castShadow = false;
+  mesh(UP, labelMat("AL ALMACÉN STOCK 0"), g, (HILO_DOOR[0]+HILO_DOOR[1])/2, 2.25, HD0-0.002, 0.5, 0.125, 1, 0).castShadow = false;
+  /* Valla con lona: dos postes con pie, barra arriba y la lona negra con el cartel por el lado de la puerta */
+  const L = LONA, Lc = (L.d0+L.d1)/2;
+  mesh(UB, mat.lona, g, L.x, 0.12+(L.h-0.2)/2, Lc, 0.012, L.h-0.2, L.d1-L.d0-0.06);
+  [L.d0, L.d1].forEach(d=>{ C(g, mat.hUp, L.x, L.h/2, d, 0.018, L.h); B(g, mat.hUp, L.x-0.3, L.x+0.3, d-0.02, d+0.02, 0, 0.04); });
+  C(g, mat.hUp, L.x, L.h, Lc, 0.015, L.d1-L.d0, Math.PI/2);
+  mesh(UP, labelMat("SISTEMA DE STOCK|Coger de la estantería|al lado de la puerta|NO TOCAR NADA DE DETRÁS", { w:512, h:400 }),
+       g, L.x+0.009, 1.35, Lc, 0.34, 0.265, 1, Math.PI/2).castShadow = false;
+  const LV = [0.15, 0.75, 1.35];
+
+  /* --- 1) COGER: en la esquina, a la izquierda de la puerta del taller al entrar. Para todos, también las subcontratas ---
+     Arriba: Aristorod (izq.) y arco-aire (dcha.) · medio: Purus y Autrod · abajo: Tubrod 15.14 y 15.09.
+     Girada 90° (mira a −x): la x local va hacia +d (izquierda = hacia la puerta) y el frente hacia −x */
+  const cx1 = AX-0.03-0.25, cd1 = HD1+0.03+0.775;
+  const s1 = hShelf(cx1, cd1, Math.PI/2, 1.55, 0.5, LV, 1.6);
+  wireRow(s1, 0.04, 0.73, topOf(LV[2]));                 arcoRow(s1.g, -0.73, -0.04, topOf(LV[2]));
+  purusRow(s1.g, 0.04, 0.73, topOf(LV[1]), 0.5);         wireRow(s1, -0.73, -0.04, topOf(LV[1]), 2, ALU);
+  const xA = wireRow(s1, 0.04, 0.73, topOf(LV[0]), 2, YELLOW, (i,k)=>i===0 && k===1);   // el hueco de arriba es la caja de la salida
+  wireRow(s1, -0.73, -0.04, topOf(LV[0]));
+  [["ARISTOROD",0.38,2],["ARCO-AIRE",-0.38,2],["PURUS",0.38,1],["AUTROD 5183",-0.38,1],["TUBROD 15.14",0.38,0],["TUBROD 15.09",-0.38,0]]
+    .forEach(([t,x,l])=>beamLabel(s1.g, s1, t, x, LV[l], 0.22));
+  mesh(UP, labelMat("COGER", { w:512, h:160 }), s1.g, 0, 1.78, s1.dF+0.01, 0.6, 0.19, 1, Math.PI).castShadow = false;
+  HA = [cx1, topOf(LV[0])+0.112+0.055, cd1+xA];
+
+  /* --- 2) Reserva contra la pared del fondo (x = 0), detrás de la lona ---
+     Arriba: Aristorod · medio: Tubrod 15.09 (izq.) y Autrod (dcha.) · abajo: Tubrod 15.14 (izq.). Girada −90°: la x local va hacia −d */
+  const cx2 = 0.03+0.275, cd2 = -1.625;
+  const s2 = hShelf(cx2, cd2, -Math.PI/2, 1.55, 0.55, LV, 1.6);
+  wireRow(s2, -0.73, 0.73, topOf(LV[2]));
+  wireRow(s2, 0.04, 0.73, topOf(LV[1]));                 wireRow(s2, -0.73, -0.04, topOf(LV[1]), 2, ALU);
+  const xB = wireRow(s2, 0.04, 0.73, topOf(LV[0]), 2, YELLOW, (i,k)=>i===0 && k===1);
+  [["ARISTOROD",0,2],["TUBROD 15.09",0.38,1],["AUTROD 5183",-0.38,1],["TUBROD 15.14",0.38,0]].forEach(([t,x,l])=>beamLabel(s2.g, s2, t, x, LV[l], 0.22));
+  HB = [cx2, topOf(LV[0])+0.112+0.055, cd2-xB];
+
+  /* --- 3) Reserva en L, a su derecha, contra el tabique del almacén y pegada a la lona: arco-aire arriba y Purus en medio y abajo --- */
+  const s3 = hShelf(1.25, HD0-0.03-0.225, Math.PI, 1.2, 0.45, LV, 1.6);
+  arcoRow(s3.g, -0.55, 0.55, topOf(LV[2])); purusRow(s3.g, -0.55, 0.55, topOf(LV[1]), 0.45); purusRow(s3.g, -0.55, 0.55, topOf(LV[0]), 0.45);
+  [["ARCO-AIRE",2],["PURUS",1],["PURUS",0]].forEach(([t,l])=>beamLabel(s3.g, s3, t, 0, LV[l], 0.2));
+
+  /* --- 4) La de la ventana, a la izquierda de la lona: material de otros tipos, no se usa (en gris) --- */
+  const s4 = hShelf((WIN[0]+WIN[1])/2, HD1+0.03+0.225, 0, 1.4, 0.45, [0.15, 0.7, 1.25], 1.5, mat.hGrey, mat.hGrey);
+  [0.15, 0.7, 1.25].forEach((y,k)=>{ for(let i=0;i<3;i++){ if((i+k)%3===2) continue; const a = -0.62+i*0.42; carton(s4.g, a, a+0.36, -0.17, 0.17, topOf(y), 0.12+((i+k)%2)*0.08); } });
+  mesh(UP, labelMat("OTROS · NO SE USA", { bg:"#d0d3d6" }), s4.g, 0, 0.67, s4.dF+0.002, 0.3, 0.075, 1, Math.PI).castShadow = false;
+
+  /* Las dos cajas que se mueven (Tubrod 15.14): A sale de COGER por la puerta del taller; B pasa de la reserva al hueco de A */
+  const loose = (name)=>{ const m = S({ color:"#f0c419", roughness:.7, emissive:"#e8772e", emissiveIntensity:0 });
+    const grp = new THREE.Group(); grp.name = name; grp.userData.m = m; g.add(grp);
+    const b = new THREE.Mesh(UB, m); b.scale.set(0.31, 0.11, 0.31); b.castShadow = b.receiveShadow = true; grp.add(b);
+    const st = new THREE.Mesh(UB, mat.plastic); st.scale.set(0.31, 0.03, 0.004); st.position.set(0, -0.02, -0.157); grp.add(st);
+    return grp; };
+  boxA = loose("caja que se coge"); boxA.position.set(HA[0], HA[1], -HA[2]);
+  boxB = loose("caja que se repone"); boxB.position.set(HB[0], HB[1], -HB[2]);
+
+  /* Zonas en el suelo (se encienden en la escena de la lona): verde = para coger · rojo = reserva */
+  g.add(zoneGrp);
+  const zone = (x0, x1, col, max)=>{ const m = new THREE.MeshBasicMaterial({ color:col, transparent:true, opacity:0, depthWrite:false }); m.userData.max = max; zoneMats.push(m);
+    const p = new THREE.Mesh(UP, m); p.rotation.x = -Math.PI/2; p.position.set((x0+x1)/2, 0.005, -(HD0+HD1)/2); p.scale.set(x1-x0, HW, 1); zoneGrp.add(p); };
+  zone(L.x, AX, "#2c9a58", .3); zone(0, L.x, "#d4382a", .3);
+  const floorLabel = (text, bg, x, d, w)=>{ const m = new THREE.MeshBasicMaterial({ map:labelMat(text, { bg, fg:"#ffffff", border:false }).map, transparent:true, opacity:0, depthWrite:false });
+    m.userData.max = 1; zoneMats.push(m);
+    const p = new THREE.Mesh(UP, m); p.rotation.set(-Math.PI/2, 0, Math.PI); p.position.set(x, 0.008, -d);   // se lee desde el lado del almacén
+    p.scale.set(w, w/4, 1); zoneGrp.add(p); };
+  floorLabel("PARA COGER · TODOS", "#2c9a58", 4.5, -1.5, 1.3);
+  floorLabel("RESERVA · SOLO WELDLAB", "#d4382a", 1.3, -1.55, 0.95);
+}
+
+Object.values(G).forEach(g=>{ g.box.build(g); g.cyl.build(g); });
+HSUBS.forEach(g=>{ g.box.build(g); g.cyl.build(g); });
+obra.build();
+
+/* Montaje: cada pieza de una fase recibe su turno (start–end), una detrás de otra en el orden en que se creó */
+const montaje = { L:{ u:-1, list:[] }, R:{ u:-1, list:[] } };
+PHASES.forEach(ph=>{
+  ph.items.sort((p,q)=>p.seq-q.seq);
+  const n = ph.items.length, span = ph.b - ph.a, dur = span*(n > 40 ? 0.25 : 0.4);
+  ph.items.forEach((it,k)=>{ it.start = ph.a + (span-dur)*(n > 1 ? k/(n-1) : 0); it.end = it.start + dur; });
+  montaje[ph.track].list.push(...ph.items);
+});
+function updateMontaje(track, u){
+  const tr = montaje[track]; if(u === tr.u) return; tr.u = u;
+  const dirty = new Set();
+  for(const it of tr.list){
+    const e = easeOut(clamp01((u - it.start)/(it.end - it.start)));
+    if(it.obj){ it.obj.visible = e > 0; const k = Math.max(e, 1e-3); it.obj.scale.set(it.s.x*k, it.s.y*k, it.s.z); continue; }
+    if(e <= 0) _m.makeScale(0,0,0);
+    else {
+      _p.copy(it.p); _s.copy(it.s);
+      if(it.mode === "grow"){ _s.y = it.s.y*e; _p.y = it.p.y - it.s.y*(1-e)/2; }
+      else if(it.mode === "pop") _s.multiplyScalar(e);
+      else _p.y += (1-e)*0.35;
+      _m.compose(_p, it.q, _s);
+    }
+    it.im.setMatrixAt(it.i, _m); dirty.add(it.im);
+  }
+  dirty.forEach(im=>im.instanceMatrix.needsUpdate = true);
+}
+
+/* ===================================================================
+   5. UNA SALIDA (subtarea 3c): la caja de discos sale del cuarto, se apunta en la tablet y sus discos van a la cubeta de fuera
+   =================================================================== */
+const TAB_TEX = SCR_DISCOS.map(tabletTexture), HILO_TEX = SCR_HILO.map(tabletTexture);
+let tabWant = null;                   // pantalla que toca: la pone salida() y la cambia hiloAnim() en la parte del hilo
+const flowEl = document.getElementById("flow");
+const N_DROP = 6, DISC_R = 0.0625, DISC_T = 0.0022;
+const drops = new THREE.InstancedMesh(UC, mat.discB, N_DROP);
+drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage); drops.frustumCulled = false; drops.castShadow = drops.receiveShadow = true;
+G.fuera.add(drops);
+/* Posición por tramos: entre dos puntos clave, movimiento suave. Puntos en [x, y, d] */
+function keyAt(keys, t){
+  if(t <= keys[0][0]) return keys[0][1];
+  for(let i=1;i<keys.length;i++) if(t <= keys[i][0]){
+    const [t0,a] = keys[i-1], [t1,b] = keys[i], k = ease((t-t0)/(t1-t0));
+    return [a[0]+(b[0]-a[0])*k, a[1]+(b[1]-a[1])*k, a[2]+(b[2]-a[2])*k];
+  }
+  return keys[keys.length-1][1];
+}
+function salida(t){
+  const D = steps[stepIndex("dentro")].s, T = steps[stepIndex("tablet")].s, F = steps[stepIndex("fuera")].s;
+  const H = PICK_HOME, WAIT = [4.8, 1.0, 2.0], AT_TAB = [4.0, 1.0, 0.42];   // a la izquierda de la tablet
+  /* Recorrido: se levanta de la balda, sale por el centro de la puerta, espera a que la puerta se cierre,
+     se pone junto a la tablet y, al apuntarla, va a la cubeta de fuera */
+  const p = keyAt([[D+0.1,H], [D+0.35,[H[0],1.42,H[2]]], [D+0.6,[2.1,1.42,1.0]], [D+0.85,[3.0,1.05,1.64]], [D+1.15,[4.2,1.05,1.64]],
+                   [D+1.4,WAIT], [T+0.42,WAIT], [T+0.7,AT_TAB], [T+1.6,AT_TAB], [T+1.8,[4.5,1.15,1.1]], [F,BOX_DEST]], t);   // se separa de la pared antes de ir hacia la ventana (estantería de cajas)
+  pick.position.set(p[0], p[1], -p[2]);
+  pickMat.emissiveIntensity = (t > D+0.1 && t < F+0.85) ? 0.35 : 0;
+  /* La caja vacía se va cuando han caído los discos (el montaje manda en su tamaño mientras no ha terminado) */
+  const gone = easeOut(clamp01((t - F - 0.6)/0.25));
+  if(montaje.L.u >= 1){ pick.visible = gone < 1; pick.scale.setScalar(Math.max(1 - gone, 1e-3)); }
+  /* Los discos caen de la caja a la cubeta, uno detrás de otro */
+  for(let i=0;i<N_DROP;i++){
+    const e = clamp01((t - F - 0.12 - i*0.07)/0.12);
+    if(e <= 0){ drops.setMatrixAt(i, _m.makeScale(0,0,0)); continue; }
+    const y0 = BOX_DEST[1] - 0.06, y1 = CUBETA.y + i*(DISC_T+0.0006) + DISC_T/2;
+    _p.set(CUBETA.x, y0 + (y1 - y0)*e*e, -CUBETA.d); _s.set(DISC_R, DISC_T, DISC_R); _q.identity();
+    drops.setMatrixAt(i, _m.compose(_p, _q, _s));
+  }
+  drops.instanceMatrix.needsUpdate = true;
+  /* Pantalla de la tablet: un paso cada 0,13 pantallas; luego el camino del apunte (tablet → hoja → Odoo) */
+  const k = t < T+0.83 ? 0 : Math.min(5, 1 + Math.floor((t - T - 0.83)/0.13));
+  tabWant = TAB_TEX[k];
+  const f = t < T+1.3 ? 0 : t < T+1.42 ? 1 : t < T+1.54 ? 2 : 3;
+  if(flowEl.dataset.k !== String(f)) flowEl.dataset.k = String(f);
+}
+
+/* ===================================================================
+   6. CIERRE: al bajar del mínimo se enciende la cinta de la balda de los discos y sale el aviso a Compras
+   =================================================================== */
+const gaugeEl = document.getElementById("gauge");
+const aviso = new THREE.Sprite(new THREE.SpriteMaterial({ transparent:true, depthTest:false, toneMapped:false,
+  map: canvasTex(512, 144, (x,w,h)=>{
+    x.fillStyle="#d4382a"; roundRect(x,4,4,w-8,h-8,28); x.fill();
+    x.strokeStyle="#fff"; x.lineWidth=7; x.lineJoin="round";                       // sobre
+    x.strokeRect(36,40,96,64); x.beginPath(); x.moveTo(36,40); x.lineTo(84,78); x.lineTo(132,40); x.stroke();
+    x.fillStyle="#fff"; x.textBaseline="middle"; x.textAlign="left"; fitText(x,"Aviso a Compras",w-190,50); x.fillText("Aviso a Compras",160,h/2+2); }) }));
+aviso.scale.set(0.44, 0.124, 1); aviso.renderOrder = 10; aviso.visible = false; aviso.name = "aviso a Compras";
+G.dentro.add(aviso);
+function cierre(t){
+  const M = steps[stepIndex("minimo")].s;
+  /* La cinta se enciende y crece un poco (solo cuando el montaje ya la ha puesto en su sitio) */
+  const g = easeOut(clamp01((t - M - 0.15)/0.2));
+  tapeMinMat.emissiveIntensity = 0.9*g;
+  if(montaje.L.u >= 1) TAPE_MIN.scale.set(0.11*(1+0.4*g), 0.0275*(1+0.4*g), 1);
+  /* Indicador de la nota: sobre el mínimo → bajo el mínimo → aviso enviado */
+  const k = t < M+0.3 ? 0 : t < M+0.45 ? 1 : 2;
+  if(gaugeEl.dataset.k !== String(k)) gaugeEl.dataset.k = String(k);
+  /* El aviso sale de la cinta, se queda a la vista y, al irse la cámara, sube y se va por arriba (el cuarto no tiene techo) */
+  const a = easeOut(clamp01((t - M - 0.45)/0.2)), b = clamp01((t - M - 1.0)/0.45);
+  aviso.visible = a > 0 && b < 1;
+  if(aviso.visible){
+    const p = TAPE_MIN.position;                                   // x, y, −d de la cinta
+    aviso.position.set(p.x - 0.15*a, p.y + 0.12 + 0.45*a + 1.4*b*b, p.z - 0.25*a);
+    aviso.material.opacity = a*(1 - b);
+  }
+}
+
+/* ===================================================================
+   7. EL HILO: zonas de la lona, una caja que se coge de COGER (sale por la puerta gris y se apunta en la tablet) y otra que se repone desde la reserva
+   =================================================================== */
+function hiloAnim(t){
+  const H0 = steps[stepIndex("hilo")].s, Lz = steps[stepIndex("lona")].s, Cg = steps[stepIndex("coger")].s,
+        Ap = steps[stepIndex("apuntar")].s, Rp = steps[stepIndex("reponer")].s, Ci = steps[stepIndex("cierre")].s;
+  G.hilo.visible = t >= H0 - TR;                                   // aparece cuando la cámara va hacia él
+  hiloTop = t >= Lz - TR && t < Ci - TR*0.5;
+  /* Zonas: se encienden con la lona y se apagan al ir al cierre */
+  const z = easeOut(clamp01((t - Lz - 0.05)/0.3)) * (1 - clamp01((t - (Ci - TR))/0.3));
+  zoneGrp.visible = z > 0.001; zoneMats.forEach(m=>m.opacity = m.userData.max*z);
+  /* A: sale de la balda, espera junto a la puerta gris, la cruza cuando la cámara ya está en la tablet, se apunta y se va al taller */
+  const AT = [3.97, 1.0, 0.45];                                    // a la izquierda de la tablet, como la caja de discos
+  const a = keyAt([[Cg+0.25,HA], [Cg+0.45,[6.0,0.45,HA[2]]], [Cg+0.8,[5.1,1.0,-0.75]], [Cg+1.1,[4.3,1.0,-0.45]],
+                   [Ap+0.2,[4.3,1.0,-0.45]], [Ap+0.45,[4.3,1.0,0.45]], [Ap+0.6,AT], [Ap+1.1,AT], [Ap+1.35,[5.3,1.0,0.75]]], t);
+  boxA.position.set(a[0], a[1], -a[2]);
+  const goneA = clamp01((t - Ap - 1.25)/0.12);
+  boxA.visible = goneA < 1; boxA.scale.setScalar(Math.max(1 - goneA, 1e-3));
+  boxA.userData.m.emissiveIntensity = (t > Cg+0.25 && t < Ap+1.35) ? 0.35 : 0;
+  /* Puerta gris: se abre (hacia el hilo) para que pase la caja y se cierra detrás */
+  const dOpen = reduce ? (t >= Ap && t < Ap+0.7 ? 1 : 0) : clamp01((t - Ap - 0.02)/0.2) * (1 - clamp01((t - Ap - 0.5)/0.25));
+  hiloLeaf.rotation.y = -1.45*ease(dOpen);
+  /* Tablet: desde la escena de coger enseña el flujo del hilo; un paso cada 0,13 pantallas al llegar la caja */
+  if(t >= Cg){ const h = t < Ap+0.62 ? 0 : Math.min(4, 1 + Math.floor((t - Ap - 0.62)/0.13)); tabWant = HILO_TEX[h]; }
+  if(tabWant && tabletScreen.material.map !== tabWant) tabletScreen.material.map = tabWant;
+  /* B: sale de la reserva (pared del fondo), sube, pasa por encima de la lona y entra en el hueco de A */
+  const b = keyAt([[Rp+0.15,HB], [Rp+0.35,[0.95,HB[1],HB[2]]], [Rp+0.55,[1.0,2.15,HB[2]]], [Rp+0.95,[5.9,2.15,HA[2]]],
+                   [Rp+1.15,[5.95,HA[1]+0.1,HA[2]]], [Rp+1.35,HA]], t);
+  boxB.position.set(b[0], b[1], -b[2]);
+  boxB.userData.m.emissiveIntensity = (t > Rp+0.15 && t < Rp+1.4) ? 0.35 : 0;
+}
+
+/* ---------- Luz: cálida de techo, como los paneles LED; una sola luz da sombras ---------- */
+scene.add(new THREE.HemisphereLight("#fffaf2", "#7d8288", 0.38));
+const key = new THREE.SpotLight("#fff1dc", 300, 0, 0.72, 0.85, 2);
+key.position.set(AX/2+0.8, 7.5, -AD/2+0.9); key.target.position.set(AX/2, 0, -AD/2); scene.add(key, key.target);
+key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.015;
+key.shadow.camera.near = 4; key.shadow.camera.far = 9;
+LEDS.forEach(([x,d])=>{ const p = new THREE.PointLight("#ffe7c4", 1.1, 5, 2); p.position.set(x, AH-0.1, -d); scene.add(p); });
+
+/* ---------- Vistas (una por escena) ---------- */
+const VIEWS = {
+  general: { pos:[9.2, 10.6, -9.6],   tgt:[3.4, 0.3, -2.2],   fov:40 },
+  obra:    { pos:[6.4, 4.2, -5.9],    tgt:[1.9, 0.8, -1.7],   fov:44 },
+  montaje: { pos:[2.3, 2.1, -3.0],    tgt:[2.3, 0.9, -0.45],  fov:58 },   // dentro, sobre la estantería pequeña, mirando a la grande
+  montaje2:{ pos:[2.5, 1.7, -0.98],   tgt:[2.5, 0.5, -2.9],   fov:58 },   // delante de la grande, mirando a la pequeña
+  puerta:  { pos:[6.2, 1.65, -2.75],  tgt:[3.6, 1.15, -1.35], fov:50 },
+  dentro:  { pos:[3.45, 1.6, -1.64],  tgt:[0.2, 0.95, -1.64], fov:66 },
+  tablet:  { pos:[5.0, 1.55, -1.45],  tgt:[3.7, 1.22, -0.98], fov:46 },   // cerca: la pantalla se lee mientras se apunta
+  fuera:   { pos:[5.0, 1.7, -2.45],   tgt:[6.55, 0.85, -1.2], fov:46 },   // más cerca: se ven caer los discos en la cubeta
+  minimo:  { pos:[2.75, 2.15, -2.85], tgt:[2.75, 1.1, -0.6],  fov:54 },   // dentro, sobre la estantería pequeña: la balda de los discos y su cinta
+  hilo:    { pos:[8.2, 6.4, 6.2],     tgt:[3.4, 0.3, 1.4],    fov:44 },   // desde arriba, por el lado del taller
+  lona:    { pos:[3.45, 6.6, -1.2],   tgt:[3.45, 0.0, 2.1],   fov:54 },   // casi en planta, desde el lado del almacén: las dos zonas
+  reserva: { pos:[1.9, 1.7, 2.55],    tgt:[0.6, 0.85, 0.9],   fov:64 },   // detrás de la lona, junto a la ventana
+  coger:   { pos:[4.3, 1.85, 1.95],   tgt:[6.6, 0.85, 1.95],  fov:62 },   // delante de COGER
+  apuntar: { pos:[4.95, 1.7, -2.05],  tgt:[4.0, 1.05, -0.35], fov:54 },   // en el almacén: la puerta gris (y el hilo detrás) y la tablet a la vez
+  reponer: { pos:[3.45, 6.2, -0.9],   tgt:[3.45, 0.0, 2.05],  fov:56 },   // como la lona: desde arriba, por el lado del almacén
+  cierre:  { pos:[8.8, 9.0, -9.0],    tgt:[3.4, 0.4, -2.2],   fov:40 },
+};
+/* Pasos intermedios para que la cámara entre y salga por el centro de la puerta (d = 1,64) y rodee la hoja abierta */
+const VIA = {
+  "obra>montaje":     [[2.4, 3.6, -2.0]],                       // entra al cuarto por arriba (no tiene techo)
+  "montaje2>puerta":  [[2.5, 3.3, -1.7], [4.9, 3.1, -2.6]],     // sale por arriba y baja fuera, delante de la puerta
+  "puerta>dentro": [[4.7, 1.62, -1.64]],
+  "dentro>tablet": [[4.2, 1.6, -1.64], [4.85, 1.6, -1.2]],
+  "fuera>minimo":  [[4.7, 3.2, -2.6], [3.1, 3.3, -2.7]],       // sube, pasa por encima del cuarto y baja dentro (la puerta ya está cerrada)
+  "minimo>cierre": [[2.9, 3.4, -2.8]],                         // sale por arriba
+  "minimo>hilo":   [[2.9, 3.4, -2.8], [5.5, 5.5, 1.5]],          // sale por arriba y pasa al lado del taller
+  "hilo>lona":     [[5.5, 7.5, 1.5]],                           // pasa por encima, al lado del almacén
+  "lona>reserva":  [[1.6, 3.4, 2.2]],                           // baja a la reserva por arriba (el cuarto se ve sin techo desde arriba)
+  "reserva>coger": [[2.6, 1.9, 2.1]],                           // rodea la lona por el lado de la ventana
+  "coger>apuntar": [[4.5, 3.1, 1.1], [4.9, 3.1, -0.45]],         // sube por encima de la pared de la puerta gris y baja en el almacén
+  "apuntar>reponer": [[4.95, 3.4, -1.6]],                        // sube antes de ir a la vista de arriba
+};
+const V3 = a => new THREE.Vector3(...a);
+const paths = {};
+function pathFor(a, b){ const key = a+">"+b;
+  if(!paths[key]) paths[key] = new THREE.CatmullRomCurve3([V3(VIEWS[a].pos), ...(VIA[key]||[]).map(V3), V3(VIEWS[b].pos)], false, "centripetal");
+  return paths[key]; }
+
+/* ---------- Línea de tiempo: t = scroll en pantallas. Cada sección <section class="step"> es una escena ---------- */
+const TR = 0.6;                      // la cámara pasa a la escena siguiente en las últimas 0,6 pantallas de cada sección
+const DOOR_OPEN = 1.75;              // ángulo de la puerta abierta (rad, ≈100°: queda delante de la tablet, como en la foto)
+let steps = [];
+function layout(){
+  const vh = innerHeight;
+  steps = [...document.querySelectorAll(".step")].map(sec=>({ view:sec.dataset.view, nav:sec.dataset.nav||sec.dataset.view, s:sec.offsetTop/vh, len:sec.offsetHeight/vh, stop:+(sec.dataset.stop||0) }));
+}
+const stepIndex = name => steps.findIndex(s=>s.view===name);
+function stepAt(t){ let i = 0; while(i < steps.length-1 && t >= steps[i+1].s) i++; return i; }
+const ease = t => t<.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+const _a = new THREE.Vector3(), _b = new THREE.Vector3();
+let activeView = "";
+
+function applyTimeline(t){
+  const i = stepAt(t), st = steps[i], tau = t - st.s, w0 = st.len - TR;
+  /* Cámara: quieta en su vista y, al final de la sección, viaje a la siguiente */
+  const A = VIEWS[st.view];
+  if(i === steps.length-1 || tau <= w0){ camera.position.set(...A.pos); controls.target.set(...A.tgt); baseFov = A.fov; }
+  else {
+    const nx = steps[i+1].view, B = VIEWS[nx];
+    let k = clamp01((tau - w0)/TR); k = reduce ? (k < .5 ? 0 : 1) : ease(k);
+    pathFor(st.view, nx).getPoint(k, camera.position);
+    controls.target.copy(_a.set(...A.tgt).lerp(_b.set(...B.tgt), k));
+    baseFov = A.fov + (B.fov - A.fov)*k;
+  }
+  setFov();
+  /* Obra: estructura, tableros, marco y puerta (todo montado si el sistema pide menos movimiento) */
+  const ob = steps[stepIndex("obra")], pu = steps[stepIndex("puerta")];
+  const u = reduce ? 1 : clamp01((t - ob.s - 0.1)/(ob.len - 0.7));
+  obra.update(u);
+  const hs = easeOut(clamp01((u - 0.86)/0.12));
+  doorHinge.visible = hs > 0; doorHinge.scale.y = Math.max(hs, 1e-3);
+  tabletScreen.visible = hs > 0.9;
+  /* La puerta se abre en su escena y se cierra cuando ya se ha salido del cuarto (al llegar a la tablet) */
+  const tb = steps[stepIndex("tablet")];
+  const open = reduce ? 1 : clamp01((t - pu.s - 0.05)/0.5);
+  const close = reduce ? (t >= tb.s ? 1 : 0) : clamp01((t - tb.s)/0.4);
+  doorHinge.rotation.y = -DOOR_OPEN*ease(open)*(1 - ease(close));
+  /* Montaje de dentro: la estantería grande en su escena y la pequeña en la siguiente (todo montado con «reducir movimiento») */
+  const m1 = steps[stepIndex("montaje")], m2 = steps[stepIndex("montaje2")];
+  const uL = reduce ? 1 : clamp01((t - m1.s - 0.05)/(m1.len - TR - 0.1));
+  const uR = reduce ? 1 : clamp01((t - m2.s - 0.05)/(m2.len - TR - 0.1));
+  updateMontaje("L", uL); updateMontaje("R", uR);
+  G.dentro.visible = uL > 0;
+  salida(t);
+  cierre(t);
+  hiloAnim(t);
+  /* Botón activo: la escena en la que está (o casi) la cámara */
+  let j = 0; steps.forEach((s,n)=>{ if(t >= s.s - TR/2) j = n; });
+  if(steps[j].nav !== activeView){ activeView = steps[j].nav;
+    document.querySelectorAll("nav button").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.view === activeView))); }
+}
+
+/* Botones: llevan al punto del scroll de su escena (suave, salvo con «reducir movimiento») */
+function goTo(name, instant){
+  const n = stepIndex(name); if(n < 0) return;
+  const top = (steps[n].s + steps[n].stop)*innerHeight;
+  scrollTo({ top, behavior: instant || reduce ? "instant" : "smooth" });
+  if(instant){ tCur = top/innerHeight; tApplied = NaN; }
+  requestRender();
+}
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click", ()=>goTo(b.dataset.view)));
+
+/* ---------- Dibujo solo cuando algo se mueve ---------- */
+let raf = 0, lastNow = 0, tCur = 0, tApplied = NaN;
+function requestRender(){ if(!raf){ raf = requestAnimationFrame(frame); } }
+const _v = new THREE.Vector3();
+function frame(now){
+  const dt = lastNow ? Math.min(0.05, (now - lastNow)/1000) : 1/60;
+  raf = 0; let more = false;
+  /* El scroll se sigue con un poco de inercia para que la cámara no dé tirones */
+  const tTarget = scrollY/innerHeight;
+  if(reduce) tCur = tTarget;
+  else { tCur += (tTarget - tCur)*(1 - Math.exp(-dt*9)); if(Math.abs(tTarget - tCur) < 1e-4) tCur = tTarget; else more = true; }
+  /* Solo se recoloca la cámara si cambia el scroll: así, al arrastrar, se puede girar la vista libremente */
+  if(tCur !== tApplied){ applyTimeline(tCur); tApplied = tCur; }
+  if(controls.update()) more = true;
+  /* Corte tipo «casa de muñecas»: se esconde la pared que queda entre la cámara y el almacén */
+  for(const w of walls){ _v.subVectors(camera.position, w.userData.c); w.visible = w.userData.test ? w.userData.test(camera.position) : _v.dot(w.userData.n) < 0; }
+  renderer.render(scene, camera);
+  lastNow = more ? now : 0;
+  if(more) requestRender();
+}
+controls.addEventListener("change", requestRender);
+addEventListener("scroll", requestRender, { passive:true });
+let baseFov = 40;
+/* En vertical (móvil) se abre el ángulo para que quepa lo mismo a lo ancho */
+function setFov(){ const a = camera.aspect; const f = a < 1 ? Math.min(85, 2*Math.atan(Math.tan(baseFov*Math.PI/360)*1.15/a)*180/Math.PI) : baseFov;
+  if(f !== camera.fov){ camera.fov = f; camera.updateProjectionMatrix(); } }
+function resize(){ const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w/h; camera.updateProjectionMatrix();
+  layout(); tCur = scrollY/innerHeight; tApplied = NaN; requestRender(); }
+addEventListener("resize", resize);
+dark.addEventListener("change", applyTheme);
+
+/* La rueda y el dedo en vertical mueven la historia; arrastrar en horizontal gira la vista */
+controls.enableZoom = false; controls.enablePan = false; canvas.style.touchAction = "pan-y";
+
+resize(); applyTheme();
+const start = new URLSearchParams(location.hash.slice(1)).get("vista");
+if(start && stepIndex(start) >= 0) goTo(start, true);
+document.querySelectorAll("nav button").forEach(b=>b.disabled = false);
+msg.remove();
+window.__stock3d = { scene, renderer, camera, goTo, steps:()=>steps, info:()=>renderer.info.render, path:pathFor };
+</script>
+</body>
+</html>

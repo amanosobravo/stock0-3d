@@ -10,7 +10,7 @@
      Subtarea 3c: recorrido de una salida de ejemplo (caja de discos de corte: balda → puerta → tablet → hoja → Odoo → cubeta de fuera).
      Cierre: al bajar del mínimo, la cinta se enciende y sale el aviso a Compras; última escena con el «antes y después» (cifras pendientes de medir).
      Hilo (2026-12-03): almacén del hilo y el arco-aire al otro lado de la puerta gris, con la lona (COGER delante, reserva detrás), una salida y un relleno.
-     Apuntar el hilo (2026-12-03): la caja de hilo sale de COGER por la puerta gris y se apunta en la misma tablet del Stock 0 (Hilo → consumible → cantidad). -->
+     Apuntar el hilo (2026-12-03, corregido por el alumno): se apunta en la misma tablet del Stock 0 al pasar la caja de la reserva a COGER; lo que se coge de COGER no se apunta (como el Stock 0). -->
 
 
 <style>
@@ -164,19 +164,19 @@ nav button:disabled:not([aria-pressed="true"]){background:transparent}
   </section>
   <section class="step" data-view="coger" style="--len:2">
     <article class="card note" style="--at:.2"><p class="eyebrow">11 · Coger</p><h2>Se coge de COGER</h2>
-      <p>Tiene un poco de todo: Aristorod y arco-aire arriba, Purus y Autrod en medio, Tubrod 15.14 y 15.09 abajo. Ejemplo: una caja de Tubrod 15.14 de abajo.</p></article>
-  </section>
-  <section class="step" data-view="apuntar" data-nav="coger" style="--len:2">
-    <article class="card note" style="--at:.2"><p class="eyebrow">11 · Apuntar</p><h2>El hilo también se apunta</h2>
-      <p>Sale por la puerta gris y se apunta en la misma tablet del Stock 0: Hilo → consumible → cantidad → Apuntar. Lo mismo con el arco-aire.</p></article>
+      <p>Tiene un poco de todo: Aristorod y arco-aire arriba, Purus y Autrod en medio, Tubrod 15.14 y 15.09 abajo. Lo que se coge de aquí <b>no se apunta</b>: ya se apuntó al pasarlo de la reserva a COGER.</p></article>
   </section>
   <section class="step" data-view="reponer" data-nav="coger" style="--len:2">
     <article class="card note" style="--at:.5"><p class="eyebrow">12 · Reponer</p><h2>Weldlab rellena desde la reserva</h2>
-      <p>Cuando se vacía un hueco de COGER, Weldlab lo rellena con lo de detrás de la lona, como en el Stock 0. Rellenar no se apunta: el material sigue en el almacén.</p>
-      <ol class="how"><li><b>1</b>Se coge de COGER</li><li><b>2</b>Se apunta en la tablet</li><li><b>3</b>Weldlab rellena desde la reserva</li></ol></article>
+      <p>Cuando se vacía un hueco de COGER, Weldlab lo rellena con lo de detrás de la lona. Lo que pasa de la reserva a COGER es lo que se apunta, como la caja que sale del cuarto del Stock 0.</p>
+      <ol class="how"><li><b>1</b>Weldlab pasa de la reserva a COGER</li><li><b>2</b>Se apunta en la tablet</li><li><b>3</b>Se coge de COGER sin apuntar</li></ol></article>
+  </section>
+  <section class="step" data-view="apuntar" data-nav="coger" style="--len:2">
+    <article class="card note" style="--at:.2"><p class="eyebrow">13 · Apuntar</p><h2>Al pasar a COGER, se apunta</h2>
+      <p>La caja que pasa de la reserva a COGER se apunta en la misma tablet del Stock 0, junto a la puerta gris: Hilo → consumible → cantidad → Apuntar. Lo mismo con el arco-aire.</p></article>
   </section>
   <section class="step" data-view="cierre" data-stop=".5" style="--len:1.5"><!-- la última escena solo se recorre hasta len − 1 (el scroll acaba ahí); la nota queda en el centro -->
-    <article class="card note wide" style="--at:.5"><p class="eyebrow">13 · Antes y después</p><h2>Lo que cambia con Stock 0</h2>
+    <article class="card note wide" style="--at:.5"><p class="eyebrow">14 · Antes y después</p><h2>Lo que cambia con Stock 0</h2>
       <table class="ba">
         <thead><tr><th scope="col"><span class="sr">Tema</span></th><th scope="col">Antes</th><th scope="col">Con Stock 0</th></tr></thead>
         <tbody>
@@ -450,7 +450,7 @@ const wS = wallGroup("sur", 0,1, AX/2, WT/2);
 let hiloTop = false;
 wS.userData.test = cam => !(hiloTop && cam.y > AH+0.2 && cam.z < -0.06);
 wall("x", -WT, 0, 0, AX, AH, [{a:HILO_DOOR[0],b:HILO_DOOR[1],y0:0,y1:2.05}], mat.wall, wS);
-const hiloLeaf = greyDoor(wS, "x", HILO_DOOR[0], HILO_DOOR[1], -0.03, 1, mat.doorD, true);   // se abre hacia el hilo al pasar la caja
+greyDoor(wS, "x", HILO_DOOR[0], HILO_DOOR[1], -0.03, 1, mat.doorD);
 /* Pared de reuniones (d=AD) con una puerta gris */
 const wN = wallGroup("norte", 0,-1, AX/2, -AD-WT/2);
 wall("x", AD, AD+WT, 0, AX, AH, [{a:5.0,b:5.9,y0:0,y1:2.05}], mat.wall, wN);
@@ -1051,7 +1051,7 @@ function cierre(t){
 }
 
 /* ===================================================================
-   7. EL HILO: zonas de la lona, una caja que se coge de COGER (sale por la puerta gris y se apunta en la tablet) y otra que se repone desde la reserva
+   7. EL HILO: zonas de la lona, una caja que se coge de COGER (sale por la puerta del taller, sin apuntar) y otra que pasa de la reserva a COGER y se apunta en la tablet
    =================================================================== */
 function hiloAnim(t){
   const H0 = steps[stepIndex("hilo")].s, Lz = steps[stepIndex("lona")].s, Cg = steps[stepIndex("coger")].s,
@@ -1061,25 +1061,20 @@ function hiloAnim(t){
   /* Zonas: se encienden con la lona y se apagan al ir al cierre */
   const z = easeOut(clamp01((t - Lz - 0.05)/0.3)) * (1 - clamp01((t - (Ci - TR))/0.3));
   zoneGrp.visible = z > 0.001; zoneMats.forEach(m=>m.opacity = m.userData.max*z);
-  /* A: sale de la balda, espera junto a la puerta gris, la cruza cuando la cámara ya está en la tablet, se apunta y se va al taller */
-  const AT = [3.97, 1.0, 0.45];                                    // a la izquierda de la tablet, como la caja de discos
-  const a = keyAt([[Cg+0.25,HA], [Cg+0.45,[6.0,0.45,HA[2]]], [Cg+0.8,[5.1,1.0,-0.75]], [Cg+1.1,[4.3,1.0,-0.45]],
-                   [Ap+0.2,[4.3,1.0,-0.45]], [Ap+0.45,[4.3,1.0,0.45]], [Ap+0.6,AT], [Ap+1.1,AT], [Ap+1.35,[5.3,1.0,0.75]]], t);
+  /* A: alguien la coge de COGER y sale por la puerta del taller (no se apunta) */
+  const a = keyAt([[Cg+0.25,HA], [Cg+0.45,[6.0,0.45,HA[2]]], [Cg+0.75,[6.2,1.0,-0.65]], [Cg+1.05,[7.5,1.0,-0.65]]], t);
   boxA.position.set(a[0], a[1], -a[2]);
-  const goneA = clamp01((t - Ap - 1.25)/0.12);
+  const goneA = clamp01((t - Cg - 0.95)/0.12);
   boxA.visible = goneA < 1; boxA.scale.setScalar(Math.max(1 - goneA, 1e-3));
-  boxA.userData.m.emissiveIntensity = (t > Cg+0.25 && t < Ap+1.35) ? 0.35 : 0;
-  /* Puerta gris: se abre (hacia el hilo) para que pase la caja y se cierra detrás */
-  const dOpen = reduce ? (t >= Ap && t < Ap+0.7 ? 1 : 0) : clamp01((t - Ap - 0.02)/0.2) * (1 - clamp01((t - Ap - 0.5)/0.25));
-  hiloLeaf.rotation.y = -1.45*ease(dOpen);
-  /* Tablet: desde la escena de coger enseña el flujo del hilo; un paso cada 0,13 pantallas al llegar la caja */
-  if(t >= Cg){ const h = t < Ap+0.62 ? 0 : Math.min(4, 1 + Math.floor((t - Ap - 0.62)/0.13)); tabWant = HILO_TEX[h]; }
-  if(tabWant && tabletScreen.material.map !== tabWant) tabletScreen.material.map = tabWant;
-  /* B: sale de la reserva (pared del fondo), sube, pasa por encima de la lona y entra en el hueco de A */
+  boxA.userData.m.emissiveIntensity = (t > Cg+0.25 && t < Cg+1.1) ? 0.35 : 0;
+  /* B: Weldlab la pasa de la reserva (pared del fondo), por encima de la lona, al hueco de A; luego se apunta en la tablet */
   const b = keyAt([[Rp+0.15,HB], [Rp+0.35,[0.95,HB[1],HB[2]]], [Rp+0.55,[1.0,2.15,HB[2]]], [Rp+0.95,[5.9,2.15,HA[2]]],
                    [Rp+1.15,[5.95,HA[1]+0.1,HA[2]]], [Rp+1.35,HA]], t);
   boxB.position.set(b[0], b[1], -b[2]);
-  boxB.userData.m.emissiveIntensity = (t > Rp+0.15 && t < Rp+1.4) ? 0.35 : 0;
+  boxB.userData.m.emissiveIntensity = (t > Rp+0.15 && t < Ap+1.3) ? 0.35 : 0;
+  /* Tablet: desde la escena de reponer enseña el flujo del hilo; al llegar a la tablet, un paso cada 0,13 pantallas */
+  if(t >= Rp){ const h = t < Ap+0.5 ? 0 : Math.min(4, 1 + Math.floor((t - Ap - 0.5)/0.13)); /* empieza cuando la nota ya ha subido (móvil) */ tabWant = HILO_TEX[h]; }
+  if(tabWant && tabletScreen.material.map !== tabWant) tabletScreen.material.map = tabWant;
 }
 
 /* ---------- Luz: cálida de techo, como los paneles LED; una sola luz da sombras ---------- */
@@ -1121,8 +1116,9 @@ const VIA = {
   "hilo>lona":     [[5.5, 7.5, 1.5]],                           // pasa por encima, al lado del almacén
   "lona>reserva":  [[1.6, 3.4, 2.2]],                           // baja a la reserva por arriba (el cuarto se ve sin techo desde arriba)
   "reserva>coger": [[2.6, 1.9, 2.1]],                           // rodea la lona por el lado de la ventana
-  "coger>apuntar": [[4.5, 3.1, 1.1], [4.9, 3.1, -0.45]],         // sube por encima de la pared de la puerta gris y baja en el almacén
-  "apuntar>reponer": [[4.95, 3.4, -1.6]],                        // sube antes de ir a la vista de arriba
+  "coger>reponer":  [[3.6, 2.35, 1.4]],                          // sube antes de salir por arriba
+  "reponer>apuntar": [[4.95, 3.4, -1.6]],                        // baja en el almacén, delante de la puerta gris y la tablet
+  "apuntar>cierre":  [[4.95, 3.4, -1.6]],                        // sube antes de ir a la vista general
 };
 const V3 = a => new THREE.Vector3(...a);
 const paths = {};
